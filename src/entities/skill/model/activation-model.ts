@@ -33,6 +33,8 @@ export function createSkillActivation(input: {
 }) {
   const skill = { ...input.skill }
   const target = input.controller.target()
+  // OpenCode's MCP skill URI embeds a catalog label, which can refer to a different source on another server.
+  const canRememberTrust = Boolean(skill.location) && !skill.location.toLowerCase().startsWith('skill://')
 
   function check() {
     if (!input.current() || target.key !== input.controller.target().key)
@@ -46,11 +48,12 @@ export function createSkillActivation(input: {
   return {
     skill,
     check,
-    shouldConfirm: () => input.access.shouldConfirmSkill(skill),
+    canRememberTrust,
+    shouldConfirm: () => !canRememberTrust || input.access.shouldConfirmSkill(skill),
     async run(skip = false) {
       check()
 
-      if (skip) input.access.skipSkillConfirmation(skill)
+      if (skip && canRememberTrust) input.access.skipSkillConfirmation(skill)
 
       input.beforeInsert?.()
 

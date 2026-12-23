@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+FROM mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
 
 ARG MODE=release
 ARG DESKTOP_ARCH=arm64
@@ -13,7 +13,7 @@ RUN test "$MODE" = release && \
     test -n "$checksum" && printf '%s  desktop.deb\n' "$checksum" | sha256sum --check && \
     apt-get update && apt-get install --yes --no-install-recommends ./desktop.deb \
       at-spi2-core dbus-x11 python3-pyatspi xdotool && \
-    npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.65.1
+    npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.66.1
 
 COPY test/gui/harness/run.mjs ./run.mjs
 COPY test/gui/harness/accessibility.py ./accessibility.py

@@ -1,0 +1,5 @@
+id = "opencode-navigator-rune"
+name = "OpenCode Navigator"
+contract = "1.20"
+description = "Session monitoring for OpenCode Desktop."
+capabilities = ["server-write"]

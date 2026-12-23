@@ -78,7 +78,7 @@ variable-width wrapping and the appearance editor. The
 About/report fixtures use synthetic services and never invoke authenticated
 processes, open a real browser, install an update or create GitHub issues.
 
-The Ghostty fixture uses OpenCode 1.19.5 with Bun 1.4.5 and Node 26.13.1 for reproducibility.
+The Ghostty fixture uses OpenCode 1.19.5 with Bun 1.5.0 and Node 26.15.1 for reproducibility.
 The Ghostty binary comes from a dated Ubuntu Snapshot and is verified against
 its archive SHA-256. This keeps the exact renderer available after live mirrors
 remove superseded packages.

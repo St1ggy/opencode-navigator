@@ -56,6 +56,7 @@ export function activateSkill(input: {
     <SkillDialog
       api={input.api}
       skill={input.skill}
+      canRememberTrust={activation.canRememberTrust}
       favorite={input.access.isFavoriteSkill?.(input.skill) ?? false}
       favoriteDisabled={input.access.ready?.() === false}
       onToggleFavorite={() => input.access.toggleFavoriteSkill?.(input.skill)}

@@ -148,8 +148,8 @@ test('Desktop Codex broker keeps remote targets away from local accounts and req
     connectionID: 'credential:selected',
   }
 
-  await expect(handlers.read({ ...selected, serverID: 'remote' }, caller())).rejects.toThrow(
-    'verified ChatGPT connection',
+  await Promise.resolve(
+    expect(handlers.read({ ...selected, serverID: 'remote' }, caller())).rejects.toThrow('verified ChatGPT connection'),
   )
   expect(requests).toHaveLength(0)
   const snapshot = JSON.parse(await handlers.read(selected, caller()))
@@ -159,7 +159,7 @@ test('Desktop Codex broker keeps remote targets away from local accounts and req
   expect(JSON.stringify(snapshot)).not.toMatch(/access|refresh|headers/iu)
   const consume = { target: selected, idempotencyKey: 'synthetic-idempotency', uncertain: false }
 
-  await expect(handlers.consume(consume, caller())).rejects.toThrow('confirmed reset attempt')
+  await Promise.resolve(expect(handlers.consume(consume, caller())).rejects.toThrow('confirmed reset attempt'))
   expect(requests.some((request) => request.method === 'account/rateLimitResetCredit/consume')).toBe(false)
   document.user.pendingResetAttempt = {
     providerID: selected.providerID,
@@ -187,9 +187,9 @@ test('Desktop main rejects stale session locations and reconnects before exposin
   const context = fixture()
 
   context.setDirectory('/synthetic/other')
-  await expect(context.read(target, caller())).rejects.toThrow('location changed')
+  await Promise.resolve(expect(context.read(target, caller())).rejects.toThrow('location changed'))
   expect(context.calls()).toBe(0)
   context.setDirectory(target.directory)
   context.reconnect()
-  await expect(context.read(target, caller())).rejects.toThrow('connection changed')
+  await Promise.resolve(expect(context.read(target, caller())).rejects.toThrow('connection changed'))
 })

@@ -1,4 +1,4 @@
-import { gui } from '@opencode/plugin/gui/vite'
+import { gui } from '@opencode/plugin-electron/gui/vite'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
@@ -7,13 +7,13 @@ import { join, resolve as resolvePath } from 'node:path'
 import { build } from 'vite'
 
 // oxlint-disable-next-line import-x-js/extensions -- Node executes this script directly.
-import { smokeHostVersion } from './host-versions.mjs'
+import { electronSmokeHostVersion } from './host-versions.mjs'
 
 const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const root = resolvePath(import.meta.dirname, '..')
 const artifacts = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), 'navigator-gui-smoke-'))
 const endpoint = process.env.NAVIGATOR_HOST_ENDPOINT ?? 'latest'
-const desktopVersion = smokeHostVersion('v2', endpoint)
+const desktopVersion = electronSmokeHostVersion(endpoint)
 const driver = process.env.NAVIGATOR_GUI_DRIVER ?? (endpoint === 'minimum' ? 'cdp' : 'accessibility')
 
 if (!['cdp', 'accessibility'].includes(driver)) throw new Error('Unknown Desktop smoke driver')

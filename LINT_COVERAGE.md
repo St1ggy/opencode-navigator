@@ -21,10 +21,12 @@ beside their individual settings in `oxlint.config.ts`.
 - All published Solid, ESLint-core, import-x, stylistic, Unicorn, SonarJS and
   typescript-eslint JS plugins remain enabled.
 - Promise handling and strict equality follow the version 10 preset.
-- Bun 1.4.4 can return undefined from `rejects`/`resolves` matchers for already
-  settled promises. Tests normalize matcher results through `Promise.resolve`
-  before awaiting, preserving pending assertions and satisfying both the native
-  thenable rule and SonarJS assertion handling without disabling either rule.
+- Bun 1.5 returns promises from `rejects` and `resolves`, including for settled
+  inputs. Tests await both forms. Existing `Promise.resolve` wrappers also
+  support the asynchronous result.
+- SonarJS 4.2.3 expects callers to scope `no-empty-test-file` to test files.
+  The local override applies it to the same `.test`, `.spec`, and `.cy` file
+  patterns checked by the previous rule, while retaining the other preset rules.
 - Oxfmt still checks formatting separately. This migration does not configure
   Stylelint for the CSS-free TUI project.
 

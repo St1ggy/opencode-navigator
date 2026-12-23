@@ -1,4 +1,4 @@
-import { QUICK_ACTION_IDS, type QuickActionId } from '../../../shared/config'
+import { QUICK_ACTION_IDS, type QuickActionId } from '../../../shared/config/contracts'
 
 export type QuickAction = { icon: string; label: string; command: QuickActionId }
 

@@ -79,7 +79,7 @@ test.each([
 
   expect((await context.service.check(undefined, caller())).status).toBe('unsupported')
   expect(context.checks()).toBe(0)
-  await expect(context.service.install({ token: 'forged' }, caller())).rejects.toThrow('expired')
+  await Promise.resolve(expect(context.service.install({ token: 'forged' }, caller())).rejects.toThrow('expired'))
   expect(context.installs).toEqual([])
 })
 
@@ -93,11 +93,13 @@ test('GUI native update requires the current source token and preserves configur
   expect(context.installs).toEqual([{ location: { directory: '/synthetic/config' }, targets: ['opencode-navigator'] }])
   expect(context.phases).toEqual(['preparing', 'installing', 'idle'])
   expect(context.service.state().phase).toBe('idle')
-  await expect(context.service.install({ token: preview.token! }, caller())).rejects.toThrow('expired')
+  await Promise.resolve(expect(context.service.install({ token: preview.token! }, caller())).rejects.toThrow('expired'))
   const next = await context.service.check(undefined, caller())
 
   context.source({ type: 'local', path: '/synthetic/replaced' })
-  await expect(context.service.install({ token: next.token! }, caller())).rejects.toThrow('installation changed')
+  await Promise.resolve(
+    expect(context.service.install({ token: next.token! }, caller())).rejects.toThrow('installation changed'),
+  )
   expect(context.installs).toHaveLength(1)
 })
 
@@ -119,8 +121,8 @@ test('a confirmation cannot be reused against a replacement server with the same
   const checked = await fixtureState.service.check(undefined, caller())
 
   fixtureState.context.client = { ...fixtureState.context.client }
-  await expect(fixtureState.service.install({ token: checked.token! }, caller())).rejects.toThrow(
-    'installation changed',
+  await Promise.resolve(
+    expect(fixtureState.service.install({ token: checked.token! }, caller())).rejects.toThrow('installation changed'),
   )
   expect(fixtureState.installs).toEqual([])
 })
@@ -131,7 +133,7 @@ test('an exact-pin registry failure is an error rather than evidence that Naviga
     throw new Error('Synthetic registry unavailable')
   })
 
-  await expect(service.check(undefined, caller())).rejects.toThrow('registry unavailable')
-  await expect(service.install({ token: 'not-confirmed' }, caller())).rejects.toThrow('expired')
+  await Promise.resolve(expect(service.check(undefined, caller())).rejects.toThrow('registry unavailable'))
+  await Promise.resolve(expect(service.install({ token: 'not-confirmed' }, caller())).rejects.toThrow('expired'))
   expect(fixtureState.installs).toEqual([])
 })

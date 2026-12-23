@@ -19,14 +19,21 @@ export function GuiExecuteReferences(props: {
       <For each={view().visible} fallback={<span>MCP / method not identified</span>}>
         {(item) => (
           <span style={{ display: 'flex', 'align-items': 'center', gap: '6px', 'min-width': '0' }}>
-            <span
-              style={{ 'font-weight': '500', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' }}
-            >
-              {item.namespace}
-            </span>
-            <span style={{ display: 'flex', 'flex-shrink': '0', color: 'var(--v2-icon-icon-muted)' }}>
-              <Icon name="arrow-right" size="small" />
-            </span>
+            <Show when={item.namespace}>
+              <span
+                style={{
+                  'font-weight': '500',
+                  'white-space': 'nowrap',
+                  overflow: 'hidden',
+                  'text-overflow': 'ellipsis',
+                }}
+              >
+                {item.namespace}
+              </span>
+              <span style={{ display: 'flex', 'flex-shrink': '0', color: 'var(--v2-icon-icon-muted)' }}>
+                <Icon name="arrow-right" size="small" />
+              </span>
+            </Show>
             <span
               style={{ 'min-width': '0', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' }}
             >

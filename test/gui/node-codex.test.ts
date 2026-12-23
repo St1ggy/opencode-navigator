@@ -21,17 +21,17 @@ test('Desktop Codex transport uses bounded stdio RPC without exposing provider e
 
   try {
     expect(await client.request('account/read')).toEqual({ initialized: true, synthetic: true })
-    await expect(client.request('unknown')).rejects.toThrow('Codex app-server method unavailable')
+    await Promise.resolve(expect(client.request('unknown')).rejects.toThrow('Codex app-server method unavailable'))
     const signal = new AbortController()
     const pending = client.request('hold', {}, signal.signal)
 
     signal.abort()
-    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    await Promise.resolve(expect(pending).rejects.toMatchObject({ name: 'AbortError' }))
     expect(await client.request('account/read')).toEqual({ initialized: true, synthetic: true })
   } finally {
     client.dispose()
   }
-  await expect(client.request('account/read')).rejects.toMatchObject({ name: 'AbortError' })
+  await Promise.resolve(expect(client.request('account/read')).rejects.toMatchObject({ name: 'AbortError' }))
 })
 
 test('Desktop Codex transport rejects missing executables without leaking spawn details', async () => {
@@ -42,7 +42,9 @@ test('Desktop Codex transport rejects missing executables without leaking spawn 
   })
 
   try {
-    await expect(client.request('account/read')).rejects.toThrow(/Codex app-server (?:closed|write failed)/u)
+    await Promise.resolve(
+      expect(client.request('account/read')).rejects.toThrow(/Codex app-server (?:closed|write failed)/u),
+    )
   } finally {
     client.dispose()
   }

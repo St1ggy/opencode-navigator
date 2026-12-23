@@ -30,7 +30,8 @@ export function ExecuteReferences(props: {
       >
         {(item) => (
           <text height={1} wrapMode="none" truncate fg={props.foreground ?? props.api.theme.current.text}>
-            {item.namespace} {icons.icon('right')} {item.method}
+            {item.namespace ? `${item.namespace} ${icons.icon('right')} ` : ''}
+            {item.method}
           </text>
         )}
       </For>

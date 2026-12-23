@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.gui-test.json",
+  "compilerOptions": {
+    // Bun loads imported JSX in unit tests. The production renderer uses the Vite preset.
+    "jsxImportSource": "solid-js/h"
+  }
+}

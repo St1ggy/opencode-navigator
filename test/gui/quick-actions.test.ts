@@ -44,6 +44,8 @@ test('GUI Quick Actions dispatch only audited native commands and open settings 
   await source.execute('session.new', scope.target, signal)
   expect(calls).toEqual(['settings:general', 'tab.new'])
   session.visit = {}
-  await expect(source.execute('session.new', scope.target, signal)).rejects.toThrow('Session or server changed')
+  await Promise.resolve(
+    expect(source.execute('session.new', scope.target, signal)).rejects.toThrow('Session or server changed'),
+  )
   expect(calls).toHaveLength(2)
 })

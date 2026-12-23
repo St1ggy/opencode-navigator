@@ -2,7 +2,7 @@ import { referenceTokens } from './reference-tokens'
 
 import type { ReferenceToken } from './reference-tokens'
 
-export type ExecuteCodeReference = { namespace: string; method: string }
+export type ExecuteCodeReference = { namespace?: string; method: string }
 export type ExecuteCodeReferences = { items: ExecuteCodeReference[]; incomplete: boolean }
 
 function property(tokens: ReferenceToken[], index: number) {
@@ -21,6 +21,20 @@ function property(tokens: ReferenceToken[], index: number) {
   return { value: '', next: index }
 }
 
+function staticReference(tokens: ReferenceToken[], index: number): ExecuteCodeReference | undefined {
+  const first = property(tokens, index)
+  const second = property(tokens, first.next)
+
+  if (!first.value || /[\p{Cc}\p{Cf}]/u.test(first.value + second.value)) return
+
+  if (second.value) return { namespace: first.value, method: second.value }
+
+  // An uncalled property could be a namespace or a value, so only label direct call syntax.
+  const call = tokens[first.next]?.text === '?.' ? first.next + 1 : first.next
+
+  return tokens[call]?.kind === 'symbol' && tokens[call].text === '(' ? { method: first.value } : undefined
+}
+
 export function executeCodeReferences(input: unknown): ExecuteCodeReferences {
   if (!input || typeof input !== 'object' || !('code' in input) || typeof input.code !== 'string')
     return { items: [], incomplete: true }
@@ -33,15 +47,14 @@ export function executeCodeReferences(input: unknown): ExecuteCodeReferences {
   for (const [index, token] of tokens.entries()) {
     if (token.kind !== 'name' || token.text !== 'tools' || ['.', '?.'].includes(tokens[index - 1]?.text)) continue
 
-    const namespace = property(tokens, index + 1)
-    const method = property(tokens, namespace.next)
+    const reference = staticReference(tokens, index + 1)
 
-    if (!namespace.value || !method.value || /[\p{Cc}\p{Cf}]/u.test(namespace.value + method.value)) {
+    if (!reference) {
       incomplete = true
       continue
     }
 
-    const key = JSON.stringify([namespace.value, method.value])
+    const key = JSON.stringify([reference.namespace, reference.method])
 
     if (seen.has(key)) continue
 
@@ -51,7 +64,7 @@ export function executeCodeReferences(input: unknown): ExecuteCodeReferences {
     }
 
     seen.add(key)
-    items.push({ namespace: namespace.value, method: method.value })
+    items.push(reference)
   }
 
   return { items, incomplete }

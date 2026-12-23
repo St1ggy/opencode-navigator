@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0] - 2026-12-23
+
+- Restore Navigator on OpenCode Desktop 2.6 and later with a separate experimental Rune sidebar. Open Navigator from a session to see MCP, Skills, Todo, Subagents, Code Mode activity, and supported provider limits. The regular package retains both TUI integrations and the Electron Desktop sidebar.
+- Keep server actions and limits tied to the active session’s server, including when two servers have the same project directory. The Rune sidebar supports Search Everything and a floating in-app panel on hosts that expose the required layout controls.
+- Recognize direct `tools.method()` references in Code Mode activity without presenting them as confirmed calls. Review skills from virtual or unknown sources every time before using them.
+
 ## [1.2.0] - 2026-11-25
 
 - Keep OpenCode 1.x and 2.x TUI support and adapt optional features to the APIs on the running host and selected server.

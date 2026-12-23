@@ -50,3 +50,43 @@ test('shared skill activation preserves exact source, trust and stale-target gua
   await Promise.resolve(expect(activation.run(true)).rejects.toThrow('target changed'))
   expect(calls).toHaveLength(3)
 })
+
+test('a host-generated MCP skill URI never reuses or stores permanent trust', async () => {
+  const skill: SkillInfo = {
+    id: 'catalog:lookup',
+    name: 'catalog:lookup',
+    location: 'skill://catalog:lookup/SKILL.md',
+    content: '',
+  }
+  const calls: string[] = []
+  const controller = createSkillModel({
+    lifecycle: { signal: new AbortController().signal, onDispose: () => {} },
+    target: () => ({ key: 'synthetic-server', scope: 'global', routing: { directory: '/synthetic' } }),
+    source: {
+      list: () => [skill],
+      refresh: async () => [skill],
+      use: async (_target, item) => {
+        calls.push(item.id!)
+
+        return true
+      },
+    },
+    cache: 'source',
+    onReconnect: () => () => {},
+  })
+  const activation = createSkillActivation({
+    controller,
+    skill,
+    current: () => true,
+    access: {
+      shouldConfirmSkill: () => false,
+      skipSkillConfirmation: () => {
+        calls.push('trust')
+      },
+    },
+  })
+
+  expect(activation.shouldConfirm()).toBe(true)
+  expect(await activation.run(true)).toBe(true)
+  expect(calls).toEqual(['catalog:lookup'])
+})

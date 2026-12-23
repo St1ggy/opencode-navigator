@@ -19,9 +19,11 @@ test('Desktop report transport binds the reviewed draft to its window and sends 
   const token = await service.prepare(draft, caller())
 
   expect(commands).toEqual([])
-  await expect(service.send({ token, draft }, caller(2))).rejects.toThrow('confirmation changed')
-  await expect(service.send({ token, draft: { ...draft, body: 'changed' } }, caller())).rejects.toThrow(
-    'confirmation changed',
+  await Promise.resolve(expect(service.send({ token, draft }, caller(2))).rejects.toThrow('confirmation changed'))
+  await Promise.resolve(
+    expect(service.send({ token, draft: { ...draft, body: 'changed' } }, caller())).rejects.toThrow(
+      'confirmation changed',
+    ),
   )
   const [first, second] = await Promise.all([
     service.send({ token, draft }, caller()),

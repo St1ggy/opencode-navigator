@@ -40,20 +40,26 @@ test('profile RPC previews without writing and binds a single save to the origin
     )) as { token: string; after: string }
     const file = join(root, '.opencode/navigator.json')
 
-    await expect(readFile(file, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await Promise.resolve(expect(readFile(file, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' }))
     expect(JSON.parse(preview.after).workspaceProfiles).toEqual({ 'Synthetic profile': 'Synthetic profile' })
-    await expect(handlers.save({ sessionID: 'another-session', token: preview.token }, caller())).rejects.toThrow(
-      'expired',
+    await Promise.resolve(
+      expect(handlers.save({ sessionID: 'another-session', token: preview.token }, caller())).rejects.toThrow(
+        'expired',
+      ),
     )
     directory = '/synthetic/stale'
-    await expect(handlers.save({ sessionID: 'synthetic-session', token: preview.token }, caller())).rejects.toThrow(
-      'location changed',
+    await Promise.resolve(
+      expect(handlers.save({ sessionID: 'synthetic-session', token: preview.token }, caller())).rejects.toThrow(
+        'location changed',
+      ),
     )
     directory = root
     await handlers.save({ sessionID: 'synthetic-session', token: preview.token }, caller())
     expect(await readFile(file, 'utf8')).toBe(preview.after)
-    await expect(handlers.save({ sessionID: 'synthetic-session', token: preview.token }, caller())).rejects.toThrow(
-      'expired',
+    await Promise.resolve(
+      expect(handlers.save({ sessionID: 'synthetic-session', token: preview.token }, caller())).rejects.toThrow(
+        'expired',
+      ),
     )
     const replacement = (await handlers.preview(
       { sessionID: 'synthetic-session', name: 'Synthetic profile', source: portable, replace: true },
@@ -61,8 +67,10 @@ test('profile RPC previews without writing and binds a single save to the origin
     )) as { token: string }
 
     await writeFile(file, `${preview.after}\n`)
-    await expect(handlers.save({ sessionID: 'synthetic-session', token: replacement.token }, caller())).rejects.toThrow(
-      'settings changed',
+    await Promise.resolve(
+      expect(handlers.save({ sessionID: 'synthetic-session', token: replacement.token }, caller())).rejects.toThrow(
+        'settings changed',
+      ),
     )
   } finally {
     await cleanup()
@@ -90,9 +98,11 @@ test('profile RPC refuses workspace-placed locations before consulting local fil
   const cleanup = await setupProjectProfileServer(context)
 
   try {
-    await expect(
-      handlers.preview({ sessionID: 'synthetic', name: 'Profile', source: portable }, caller()),
-    ).rejects.toThrow('workspace-placed filesystem')
+    await Promise.resolve(
+      expect(handlers.preview({ sessionID: 'synthetic', name: 'Profile', source: portable }, caller())).rejects.toThrow(
+        'workspace-placed filesystem',
+      ),
+    )
   } finally {
     await cleanup()
   }

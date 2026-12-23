@@ -1,4 +1,4 @@
-import type { QuotaWindow } from '../../../entities/provider-limit/model'
+import type { QuotaWindow } from '../../../entities/provider-limit/quota'
 
 export type QuotaPace = 'normal' | 'yellow' | 'orange' | 'red'
 

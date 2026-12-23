@@ -1,0 +1,5 @@
+{
+  "extends": "./node_modules/@opencode/plugin/gui-experimental/tsconfig.json",
+  "compilerOptions": { "checkJs": true, "strict": true },
+  "include": ["src/app/gui-rune/**/*.ts", "src/pages/navigator/ui/rune/**/*.ts", "test/gui/rune/fixtures/init.js"]
+}

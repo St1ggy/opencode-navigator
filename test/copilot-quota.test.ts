@@ -3,11 +3,12 @@ import { expect, test } from 'bun:test'
 import { createCopilotQuotaReader } from '../src/features/provider-limits/server/copilot-quotas'
 
 import type { NativeQuotaRequest } from '../src/features/provider-limits/server/native-context'
-import type * as CopilotSDK from '@github/copilot-sdk'
+import type * as CopilotSDK from '@microsoft/copilot-sdk'
 
 function harness() {
   const instances: FakeClient[] = []
   const tokens: string[] = []
+  const catalogTokens: string[] = []
   let hangStart = false
   let finishStart: (() => void) | undefined
   let hangRead = false
@@ -19,7 +20,13 @@ function harness() {
     stopCount = 0
 
     rpc = {
-      models: { list: async () => ({ models: [{ id: 'native-model', billing }] }) },
+      models: {
+        list: async ({ gitHubToken }: { gitHubToken: string }) => {
+          catalogTokens.push(gitHubToken)
+
+          return { models: [{ id: 'native-model', billing }] }
+        },
+      },
       account: {
         getQuota: async ({ gitHubToken }: { gitHubToken: string }) => {
           tokens.push(gitHubToken)
@@ -48,7 +55,13 @@ function harness() {
     }
   }
 
-  const load = async () => ({ CopilotClient: FakeClient }) as unknown as typeof CopilotSDK
+  const load = async () =>
+    ({
+      CopilotClient: FakeClient,
+      RuntimeConnection: {
+        forSpawnedStdio: ({ baseDirectory }: { baseDirectory: string }) => ({ kind: 'spawned-stdio', baseDirectory }),
+      },
+    }) as unknown as typeof CopilotSDK
   const reader = createCopilotQuotaReader(load, 100)
   const input = (signal = new AbortController().signal) =>
     ({
@@ -64,6 +77,7 @@ function harness() {
     input,
     instances,
     tokens,
+    catalogTokens,
     finishStart() {
       finishStart?.()
     },
@@ -88,7 +102,13 @@ test('Copilot uses explicit host tokens and only model-associated premium allowa
   try {
     expect((await h.reader.read(h.input())).windows[0]).toMatchObject({ used: 25, remaining: 75, unit: '%' })
     expect(h.tokens).toEqual(['synthetic-token'])
-    expect(h.instances[0].options).toMatchObject({ mode: 'empty', useLoggedInUser: false, logLevel: 'none' })
+    expect(h.catalogTokens).toEqual(['synthetic-token'])
+    expect(h.instances[0].options).toMatchObject({
+      mode: 'empty',
+      runtime: { kind: 'spawned-stdio', baseDirectory: expect.any(String) },
+      github: { useLoggedInUser: false },
+      observability: { logLevel: 'none' },
+    })
     h.billing({ multiplier: 0 })
     expect((await h.reader.read(h.input())).availability).toBe('unsupported')
     h.billing({ multiplier: 1 })

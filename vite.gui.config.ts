@@ -1,4 +1,4 @@
-import { gui } from '@opencode/plugin/gui/vite'
+import { gui } from '@opencode/plugin-electron/gui/vite'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 

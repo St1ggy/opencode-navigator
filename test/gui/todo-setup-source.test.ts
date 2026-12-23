@@ -80,10 +80,12 @@ test('GUI Todo configuration uses the selected remote client and rejects reconne
     { location: { directory: '/remote' }, path: 'opencode.jsonc', payload: new TextEncoder().encode(config) },
   ])
   reconnect = true
-  await expect(source.read(target, '/remote/opencode.jsonc', signal)).rejects.toThrow('connection changed')
+  await Promise.resolve(
+    expect(source.read(target, '/remote/opencode.jsonc', signal)).rejects.toThrow('connection changed'),
+  )
   session.visit = {}
-  await expect(source.write(target, '/remote/opencode.jsonc', config, signal)).rejects.toThrow(
-    'session or server changed',
+  await Promise.resolve(
+    expect(source.write(target, '/remote/opencode.jsonc', config, signal)).rejects.toThrow('session or server changed'),
   )
   expect(writes).toHaveLength(1)
 })

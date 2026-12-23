@@ -10,6 +10,9 @@ const now =
   process.env.NAVIGATOR_GUI_CAPTURE === '1' ? Date.parse('2026-11-01T12:00:00Z') / 1000 : Math.floor(Date.now() / 1000)
 
 state.resetsAt ??= now + 14_580
+// Keep the capture dates fixed, but keep the fixture states meaningful whenever CI runs.
+const day = 86_400
+const grantedAt = now - 31 * day
 
 createInterface({ input: process.stdin }).on('line', (line) => {
   const request = JSON.parse(line)
@@ -54,8 +57,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
                   description: 'Synthetic provider grant details. This message is available without spending a credit.',
                   resetType: 'codexRateLimits',
                   status: 'available',
-                  grantedAt: Date.parse('2026-10-01T12:00:00Z') / 1000,
-                  expiresAt: Date.parse('2026-12-01T12:00:00Z') / 1000,
+                  grantedAt,
+                  expiresAt: now + 30 * day,
                 },
                 {
                   id: 'synthetic-expired',
@@ -63,8 +66,8 @@ createInterface({ input: process.stdin }).on('line', (line) => {
                   description: null,
                   resetType: 'codexRateLimits',
                   status: 'available',
-                  grantedAt: Date.parse('2026-10-01T12:00:00Z') / 1000,
-                  expiresAt: Date.parse('2026-10-02T12:00:00Z') / 1000,
+                  grantedAt,
+                  expiresAt: now - 30 * day,
                 },
                 {
                   id: 'synthetic-no-expiry',
@@ -72,7 +75,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
                   description: null,
                   resetType: 'codexRateLimits',
                   status: 'available',
-                  grantedAt: Date.parse('2026-10-01T12:00:00Z') / 1000,
+                  grantedAt,
                   expiresAt: null,
                 },
               ],

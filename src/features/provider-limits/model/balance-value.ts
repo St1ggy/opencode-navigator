@@ -1,4 +1,4 @@
-import type { QuotaBalance } from '../../../entities/provider-limit/model'
+import type { QuotaBalance } from '../../../entities/provider-limit/quota'
 
 function creditAmount(amount: string) {
   const match = /^([+-]?)(\d{1,1000})(?:\.(\d{1,1000}))?$/u.exec(amount.trim())

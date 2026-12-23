@@ -59,10 +59,10 @@ test('GUI Codex IPC rejects late model switches and never substitutes a local ac
       windows: [],
     }),
   )
-  await expect(request).rejects.toThrow('target changed')
+  await Promise.resolve(expect(request).rejects.toThrow('target changed'))
   expect(calls).toBe(1)
   session.server.local = false
   expect(adapter.supports(model)).toBe(false)
-  await expect(adapter.read(model, signal)).rejects.toThrow('target changed')
+  await Promise.resolve(expect(adapter.read(model, signal)).rejects.toThrow('target changed'))
   expect(calls).toBe(1)
 })

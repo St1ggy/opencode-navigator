@@ -8,11 +8,27 @@ import type { CodeModeSource, CodeModeTarget } from '../../features/code-mode/mo
 import type { OpenCodeClient } from '@opencode/client'
 import type { Plugin } from '@opencode/plugin/tui'
 
+type CodeModeClient = {
+  config: Pick<OpenCodeClient['config'], 'get'>
+  file: Pick<OpenCodeClient['file'], 'read'>
+  experimental: { file: Pick<OpenCodeClient['experimental']['file'], 'write'> }
+}
+
+type HostSessionCache = Plugin.Context['data']['session']
+type CodeModeCache = {
+  session: Pick<HostSessionCache, 'get' | 'sync'> & {
+    message: Pick<HostSessionCache['message'], 'list' | 'sync'>
+  }
+  listen(
+    listener: (event: { details: { type: string; location?: { directory?: string }; data?: unknown } }) => void,
+  ): () => void
+}
+
 export function createNativeCodeModeSource(
   target: CodeModeTarget,
   access: (requireConnection?: boolean) => {
-    client: OpenCodeClient
-    data: Plugin.Context['data']
+    client: CodeModeClient
+    data: CodeModeCache
     current(): boolean
   },
 ): CodeModeSource {
@@ -31,7 +47,7 @@ export function createNativeCodeModeSource(
     return current
   }
 
-  async function read<T>(signal: AbortSignal, run: (client: OpenCodeClient) => Promise<T>) {
+  async function read<T>(signal: AbortSignal, run: (client: CodeModeClient) => Promise<T>) {
     const current = request()
 
     signal.throwIfAborted()
