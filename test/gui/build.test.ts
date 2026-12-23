@@ -1,4 +1,4 @@
-import { gui } from '@opencode/plugin/gui/vite'
+import { gui } from '@opencode/plugin-electron/gui/vite'
 import { expect, test } from 'bun:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

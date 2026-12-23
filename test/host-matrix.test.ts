@@ -9,7 +9,6 @@ test('required TUI and packaged Desktop checks execute both compatibility endpoi
   for (const [job, command, line] of [
     ['opencode-smoke-v1', 'bash scripts/smoke-opencode.sh', 'v1'],
     ['opencode-smoke-v2', 'bash scripts/smoke-opencode-v2.sh', 'v2'],
-    ['desktop-smoke', 'node scripts/smoke-opencode-gui.mjs', 'v2'],
   ]) {
     const commands = workflow.jobs[job].steps.map((step) => step.run).join('\n')
 
@@ -18,4 +17,13 @@ test('required TUI and packaged Desktop checks execute both compatibility endpoi
     expect(commands).toContain('NAVIGATOR_HOST_ENDPOINT=latest NAVIGATOR_HOST_VERSION="$latest"')
     expect(commands.split(command)).toHaveLength(3)
   }
+
+  const desktop = workflow.jobs['desktop-smoke'].steps.map((step) => step.run).join('\n')
+
+  expect(desktop).toContain('NAVIGATOR_HOST_ENDPOINT=minimum node scripts/smoke-opencode-gui.mjs')
+  expect(desktop).toContain(
+    'NAVIGATOR_HOST_ENDPOINT=latest NAVIGATOR_GUI_DRIVER=accessibility node scripts/smoke-opencode-gui.mjs',
+  )
+  expect(desktop).toContain('latest=$(node scripts/published-host.mjs v2)')
+  expect(desktop).toContain('NAVIGATOR_HOST_VERSION="$latest" node scripts/smoke-opencode-rune.mjs --fixture native')
 })

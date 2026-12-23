@@ -10,6 +10,15 @@ const config = defineConfig({
   settings: { 'import-x/resolver': { typescript: { project: './tsconfig.lint.json', bun: true }, node: true } },
   overrides: [
     {
+      // SonarJS 4.2.3 moved test-file detection from the rule to the caller.
+      files: ['**/*'],
+      rules: { 'sonarjs/no-empty-test-file': 'off' },
+    },
+    {
+      files: ['**/*.{test,spec,cy}.{js,mjs,cjs,jsx,vue,ts,mts,cts,tsx}'],
+      rules: { 'sonarjs/no-empty-test-file': 'error' },
+    },
+    {
       files: ['src/**/ui/gui/**/*.tsx', 'src/app/gui/**/*.tsx', 'src/shared/ui/gui/**/*.tsx'],
       // DOM-only accessibility checks must not interpret OpenTUI renderables as HTML.
       // Retain every native plugin from the published Solid preset in this override.

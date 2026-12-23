@@ -63,9 +63,9 @@ follow the public APIs exposed by the running host and selected server, not a
 version list. Navigator hides unsupported controls or explains the limitation
 where the feature is already expected. Disabled settings, loading, connection
 failures, and retryable errors are not reported as unsupported.
-CI checks both these floors and the current stable endpoints, **1.19.6** and
-**2.3.2**. Future OpenCode major versions are outside these ranges. The 2.x
-integration uses the host's OpenTUI runtime
+CI checks both these floors and the current stable endpoints. The audited stable
+TUI releases are **1.19.6** and **2.6.7**. Future OpenCode major versions are
+outside these ranges. The 2.x integration uses the host's OpenTUI runtime
 and public host caches, events, keymap layers, and client APIs while retaining
 the separate 1.x adapter. See [Host API boundaries](HOST_API.md) for remaining
 capability gaps and removal conditions. On OpenCode 2, Navigator reads the same native Todo history as
@@ -293,13 +293,46 @@ the OpenCode 1.x launch must not load Navigator's 2.x server plugin.
 
 ### Experimental OpenCode Desktop
 
-Navigator exports `./gui-experimental` for **OpenCode Desktop 2.x** builds with
-its public GUI plugin API. CI checks an earlier published contract and the current
-stable package. This is not browser Web
-support or a detached operating-system window. Navigator versions before
-0.27.0 do not include the GUI export.
+#### Rune Desktop
 
-Desktop discovers the GUI from its **global server plugin configuration**,
+OpenCode Desktop 2.6 and later use Rune. On those hosts, install the experimental
+Rune sidebar from the matching [GitHub Release](https://github.com/St1ggy/opencode-navigator/releases).
+Download `opencode-navigator-rune-<version>.tgz` and extract it into a new
+versioned directory, stripping the archive's `package/` prefix. The directory
+should contain `plugin.toml`, `init.js`, and `package.json`.
+
+In the global `opencode.json` used by the local Desktop server, keep the regular
+Navigator package for the server and RPC, and add the absolute path to the
+extracted Rune directory. For example, for release 1.3.0:
+
+```jsonc
+{
+  "plugins": [
+    { "package": "opencode-navigator@1.3.0" },
+    { "package": "/absolute/path/to/opencode-navigator-rune-1.3.0" }
+  ]
+}
+```
+
+In Desktop, review the plugin's trust prompt, select a session, and open the
+**Navigator** panel. To update, extract the new archive into its own directory
+and replace the old Rune path and the matching npm version. Keep only one Rune
+entry and use the normal host trust prompt for new files. On a remote OpenCode
+server, install only the regular Navigator package when the panel needs its RPC.
+
+Rune supports Search Everything, read-only Todo and Code Mode activity, MCP
+connection actions, Skills, Subagents, manual Limits, and Float on hosts with
+viewport support. Shared private preferences, configuration previews, account
+linking and Banked Resets remain on the supported TUI and Electron hosts. See
+[the Rune compatibility notes](HOST_API.md#approved-desktop-integration-contract)
+for the exact API gaps.
+
+#### Electron Desktop
+
+The regular package exports `./gui-experimental` for **OpenCode Desktop 2.x with
+Electron**. Navigator versions before 0.27.0 do not include this GUI.
+
+Electron Desktop discovers the GUI from its **global server plugin configuration**,
 `~/.config/opencode/opencode.json` (or the equivalent XDG location), not from
 `cli.json` or `tui.json`. Merge its package entry with existing plugins rather
 than replacing the configuration:
@@ -375,10 +408,11 @@ contains independent TUI, server, RPC and GUI entries.
   memory across plugin reloads; a new window uses the current rendered structure.
   Normal refreshes, later section expansion and Float/Dock do not restart skeletons.
 
-The candidate is tested as an npm-style tarball in the official checksum-verified
-Linux ARM64 Desktop package on Xvfb. Native macOS/Windows, browser Web and multiple
-live Desktop windows are not claimed as real-host verification targets. Local,
-remote and multi-consumer guards have separate synthetic contract tests.
+The Electron integration is tested as an npm-style tarball in the official
+checksum-verified Linux ARM64 Desktop package on Xvfb. Rune also has a packaged
+check for independent panels in two host windows. Native macOS, Windows, and
+browser Web are outside this verification matrix. Local, remote and
+multi-consumer guards have separate synthetic contract tests.
 See [Host API boundaries](HOST_API.md) for the native command-palette limitation.
 The Release workflow's Prepare Release stage generates and byte-verifies the GUI
 captures using the real Desktop renderer on a virtual display. The terminal
@@ -694,7 +728,7 @@ response bodies. HTTP-only observations may be absent on WebSocket transports.
 REST reads use a short in-memory cache; Refresh bypasses it. Observed headers older
 than two minutes are marked stale instead of presented as current remaining quota.
 
-Navigator shares the host's Solid/OpenTUI runtime. Development and CI use Bun 1.4.5
+Navigator shares the host's Solid/OpenTUI runtime. Development and CI use Bun 1.5.0
 and Node 26.13.1; OpenTUI's supported Node path starts at 26.4.0. A confirmed
 pinned-snapshot update verifies its target with supported Bun (at least 1.3.14)
 or Node before switching the wrapper. If neither is available, the running snapshot
@@ -1131,7 +1165,7 @@ session or workspace dismisses the entire search dialog chain.
 
 ## Scripts
 
-Development uses Bun 1.4.5 and stable TypeScript 6.0.3. Standalone Node/OpenTUI paths
+Development uses Bun 1.5.0 and stable TypeScript 6.0.3. Standalone Node/OpenTUI paths
 require Node.js 26.4 or newer; CI pins Node 26.13.1. Install dependencies with
 `bun install --frozen-lockfile`.
 

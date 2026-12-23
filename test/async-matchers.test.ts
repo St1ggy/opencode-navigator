@@ -1,15 +1,11 @@
 import { expect, test } from 'bun:test'
 
-test('settled Bun promise matchers can finish synchronously without artificial thenables', () => {
-  const resolved = expect(Promise.resolve('ready')).resolves.toBe('ready')
-  const rejected = expect(Promise.reject(new Error('denied'))).rejects.toThrow('denied')
-
-  expect(resolved).toBeUndefined()
-  expect(rejected).toBeUndefined()
-  expect(() => expect(Promise.resolve('actual')).resolves.toBe('expected')).toThrow()
+test('awaiting settled promise matchers verifies both resolutions and rejections', async () => {
+  await expect(Promise.resolve('ready')).resolves.toBe('ready')
+  await expect(Promise.reject(new Error('denied'))).rejects.toThrow('denied')
 })
 
-test('normalizing a pending Bun matcher waits for completion and propagates failures', async () => {
+test('awaiting a pending promise matcher waits for completion and propagates failures', async () => {
   let completed = false
   const delayed = async () => {
     await Bun.sleep(5)
@@ -18,12 +14,12 @@ test('normalizing a pending Bun matcher waits for completion and propagates fail
     return 'ready'
   }
 
-  await Promise.resolve(expect(delayed()).resolves.toBe('ready'))
+  await expect(delayed()).resolves.toBe('ready')
   expect(completed).toBe(true)
   let rejected = false
 
   try {
-    await Promise.resolve(expect(delayed()).resolves.toBe('wrong'))
+    await expect(delayed()).resolves.toBe('wrong')
   } catch {
     rejected = true
   }

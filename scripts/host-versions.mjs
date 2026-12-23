@@ -21,14 +21,23 @@ export function smokeHostVersion(line, endpoint = 'latest', version = process.en
   return version
 }
 
+export function electronSmokeHostVersion(endpoint, version = process.env.NAVIGATOR_HOST_VERSION) {
+  // The current V2 CLI SDK targets Rune; the Electron fixture has its own SDK.
+  const { version: latest } = installedSdk('@opencode/plugin-electron')
+
+  return smokeHostVersion('v2', endpoint, version || (endpoint === 'latest' ? latest : ''))
+}
+
+function installedSdk(name) {
+  return JSON.parse(readFileSync(new URL(`../node_modules/${name}/package.json`, import.meta.url), 'utf8'))
+}
+
 export function hostVersions(line) {
   assert.ok(Object.hasOwn(sdk, line), `Unknown OpenCode host line: ${line}`)
   const name = sdk[line]
   const range = metadata.peerDependencies[name]
   const minimum = /^\^(\d+\.\d+\.\d+)$/u.exec(range)?.[1]
-  const { version: latest } = JSON.parse(
-    readFileSync(new URL(`../node_modules/${name}/package.json`, import.meta.url), 'utf8'),
-  )
+  const { version: latest } = installedSdk(name)
 
   assert.ok(minimum, `Expected one minimum-version peer range for ${name}`)
   assert.match(latest, new RegExp(String.raw`^${line.slice(1)}\.\d+\.\d+$`, 'u'))

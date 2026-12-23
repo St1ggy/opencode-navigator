@@ -131,7 +131,8 @@ async function main() {
   await mkdir(config, { recursive: true })
   await mkdir(join(root, 'Default Project'), { recursive: true })
   const install = spawnSync(
-    '/usr/bin/npm',
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- Use npm from the pinned container image.
+    'npm',
     [
       'install',
       '--prefix',
@@ -146,7 +147,9 @@ async function main() {
     { stdio: 'inherit', timeout: 180_000 },
   )
 
-  if (install.status !== 0) throw new Error('Packaged Navigator fixture install failed')
+  if (install.error) throw install.error
+
+  if (install.status !== 0) throw new Error(`Packaged Navigator fixture install exited with ${install.status}`)
 
   const fixture = join(root, 'node_modules/navigator-desktop-fixture')
 

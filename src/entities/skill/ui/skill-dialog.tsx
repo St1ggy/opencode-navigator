@@ -16,6 +16,7 @@ type SkillDialogAction = 'accept' | 'cancel' | 'favorite' | 'configure'
 export function SkillDialog(props: {
   api: TuiPluginApi
   skill: SkillInfo
+  canRememberTrust?: boolean
   favorite: boolean
   favoriteDisabled: boolean
   onToggleFavorite: () => void
@@ -28,7 +29,7 @@ export function SkillDialog(props: {
   let body: ScrollBoxRenderable | undefined
 
   function accept() {
-    const isSkip = skipConfirmation()
+    const isSkip = props.canRememberTrust !== false && skipConfirmation()
 
     dialogs.close()
     props.onAccept(isSkip)
@@ -80,7 +81,7 @@ export function SkillDialog(props: {
       {
         name: `${PLUGIN_ID}.skill-dialog.toggle-skip`,
         run() {
-          setSkipConfirmation((value) => !value)
+          if (props.canRememberTrust !== false) setSkipConfirmation((value) => !value)
         },
       },
       {
@@ -94,7 +95,7 @@ export function SkillDialog(props: {
       { key: 'left', cmd: `${PLUGIN_ID}.skill-dialog.previous` },
       { key: 'right', cmd: `${PLUGIN_ID}.skill-dialog.next` },
       { key: 'tab', cmd: `${PLUGIN_ID}.skill-dialog.next` },
-      { key: 'space', cmd: `${PLUGIN_ID}.skill-dialog.toggle-skip` },
+      ...(props.canRememberTrust === false ? [] : [{ key: 'space', cmd: `${PLUGIN_ID}.skill-dialog.toggle-skip` }]),
       { key: 'return', cmd: `${PLUGIN_ID}.skill-dialog.submit` },
     ],
   })
@@ -119,7 +120,7 @@ export function SkillDialog(props: {
         api={props.api}
         skip={skipConfirmation()}
         active={confirmationAction()}
-        onToggleSkip={() => setSkipConfirmation((value) => !value)}
+        onToggleSkip={props.canRememberTrust === false ? undefined : () => setSkipConfirmation((value) => !value)}
         onActive={setActive}
         onAccept={accept}
         onCancel={cancel}

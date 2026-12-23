@@ -6,6 +6,7 @@ import type { Ui } from '@opencode/plugin/gui'
 export function GuiSkillDialog(props: {
   ui: Ui
   skill: SkillInfo
+  canRememberTrust?: boolean
   favorite: boolean
   ready: boolean
   reason?: string
@@ -30,7 +31,7 @@ export function GuiSkillDialog(props: {
     setBusy(true)
     setError('')
     try {
-      const inserted = await props.use(trust())
+      const inserted = await props.use(props.canRememberTrust !== false && trust())
 
       if (!disposed) {
         if (inserted) props.close()
@@ -70,12 +71,14 @@ export function GuiSkillDialog(props: {
       </section>
       <section>
         <h3>Confirmation</h3>
-        <props.ui.Switch
-          label="Trust this exact source for future use"
-          checked={trust()}
-          disabled={!props.ready || !props.skill.location}
-          onChange={setTrust}
-        />
+        <Show when={props.canRememberTrust !== false} fallback={<p>Confirm each use of this source.</p>}>
+          <props.ui.Switch
+            label="Trust this exact source for future use"
+            checked={trust()}
+            disabled={!props.ready || !props.skill.location}
+            onChange={setTrust}
+          />
+        </Show>
         <Button size="small" variant="ghost" disabled={!props.ready} onClick={props.toggleFavorite}>
           {props.favorite ? 'Remove bookmark' : 'Bookmark Skill'}
         </Button>

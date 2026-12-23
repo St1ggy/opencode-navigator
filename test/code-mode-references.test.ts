@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { executeCodeReferences } from '../src/features/code-mode/model'
+import { executeCodeReferences, executeReferenceLabel } from '../src/features/code-mode/model'
 
 test('code references preserve exact namespace/method spelling, order and one run with several references', () => {
   expect(
@@ -23,6 +23,22 @@ test('strings/comments/object properties are not promoted into tools namespace r
       code: '"tools.fake.call()"; // tools.comment.call()\n /* tools.block.call() */ obj.tools.foreign.call(); tools.actual.method()',
     }),
   ).toEqual({ items: [{ namespace: 'actual', method: 'method' }], incomplete: false })
+})
+
+test('direct calls and namespaced references share one run without inventing a namespace', () => {
+  const input = {
+    code: 'await tools.lookup({}); await tools.catalog.lookup({}); tools["lookup"]?.({}); tools.readOnly',
+  }
+
+  expect(executeReferenceLabel(input)).toEqual({
+    items: [{ method: 'lookup' }, { namespace: 'catalog', method: 'lookup' }],
+    title: 'lookup · catalog → lookup',
+    incomplete: true,
+  })
+  expect(executeCodeReferences({ code: 'tools?.["read-item"]?.({})' })).toEqual({
+    items: [{ method: 'read-item' }],
+    incomplete: false,
+  })
 })
 
 test('dynamic, escaped, unsupported or missing code remains explicitly unresolved without evaluation', () => {

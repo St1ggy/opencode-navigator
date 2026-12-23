@@ -1,15 +1,6 @@
-export type ExecuteRun = {
-  id: string
-  messageID: string
-  status: 'streaming' | 'running' | 'completed' | 'error'
-  created: number
-  started?: number
-  completed?: number
-  input: unknown
-  output?: unknown
-  error?: unknown
-  nested: 'unavailable'
-}
+import type { ExecuteRun } from './execute-runs'
+
+export type { ExecuteRun } from './execute-runs'
 
 export type CodeModeTarget = {
   key: string

@@ -2,9 +2,9 @@
 
 ## Code Mode activity and routing
 
-- The shared operation inspector presents code from a public code input or text from a single exact plain-text output envelope. Concrete full-parameters/response/error JSON actions retain the complete value, including extra fields, attachments, multiple items, null, false and provider metadata. Code/Response/Error tabs preserve independent per-view scroll state, and live elapsed time uses the existing controller clock rather than new requests or polling.
+- The shared operation inspector presents code from a public code input or text from a single exact plain-text output envelope. Concrete full-parameters/response/error JSON actions retain the complete value, including extra fields, attachments, multiple items, null, false and provider metadata. TUI and Electron preserve independent per-view scroll state in Code/Response/Error tabs. Their live elapsed time uses the existing controller clock rather than new requests or polling.
 
-- A bounded lexical reader extracts only literal source references such as `tools.namespace.method` and bracket/optional-chain equivalents. It skips comments and strings and stops conservatively at ambiguous slash/template syntax, private identifiers or unsupported non-ASCII syntax outside strings/comments. Dynamic references and exhausted bounds remain partial/unknown. Labels explicitly say In code: references are not confirmed calls, per-method outcomes or nested-call counts. Each execute run keeps only its own public status/duration.
+- A bounded lexical reader extracts literal source references such as `tools.namespace.method`, direct `tools.method()` syntax, and their bracket/optional-chain equivalents. It skips comments and strings and stops conservatively at ambiguous slash/template syntax, private identifiers or unsupported non-ASCII syntax outside strings/comments. Dynamic references and exhausted bounds remain partial/unknown. Labels explicitly say In code: references are not confirmed calls, per-method outcomes or nested-call counts. Each execute run keeps only its own public status/duration.
 
 - Effective configuration documents use the native MCP shape, but a discovered source file may retain the supported legacy `mcp.<server>` form. Routing previews locate that exact source definition (including partial overriding definitions) without migrating it, copying credentials or modifying connection flags. Ambiguous mixed forms and duplicate keys are refused. Desktop routing and other configuration/preset/import previews use native settings sections/rows and code blocks; only layout and semantic metadata are Navigator-owned.
 
@@ -30,20 +30,94 @@ the loading fallback, and does not issue a quota request.
 
 Navigator supports stable OpenCode **1.x from 1.19.5** and **2.x from 2.2.6**.
 The host engine, SDK peers and development SDK requirements use compatible
-ranges. The lockfile resolves **1.19.6** and **2.3.2** for reproducible checks.
+ranges. The lockfile resolves **1.19.6** and **2.6.7** for reproducible checks.
 The required CI checks cover both endpoints in each line. Published SDK
 declarations and real-host checks define the boundary; internal host components
 are not plugin APIs.
 
 ## Approved Desktop Integration Contract
 
-Desktop support uses the independent `./gui-experimental` entry available from
-Navigator 0.27.0, not the TUI entrypoint. Earlier packages do not include this GUI.
+Electron Desktop support uses the independent `./gui-experimental` entry available
+from Navigator 0.27.0, not the TUI entrypoint. Earlier packages do not include this GUI.
 The two TUI host lines remain behind explicit adapters. Base loader requirements
 are reported in the package metadata; optional behavior is checked at the API
 boundary rather than by version.
 
-| Capability | Published Desktop contract | Navigator integration constraint |
+OpenCode 2.6.0's Rune Desktop does not load the Electron CJS entry. The repository
+tests a separate `plugin.toml` fixture against the official Rune package and the
+existing Navigator server RPC. The fixture verifies the native loader contract;
+it does not provide the Navigator sidebar or imply Rune feature parity.
+The separate Rune release archive (`bun scripts/build-rune.ts`) uses a native
+session panel and Settings page. It provides individual MCP connection actions,
+read-only Todo and its legacy archive, direct Subagent discovery, Skill review
+and activation, read-only Code Mode activity, Search Everything, and a subset
+of Quick Actions. It is built outside the main npm package and attached to the
+same GitHub Release. The `--fixture native` smoke extracts the archive as a
+local plugin directory. The regular package retains the Electron GUI export.
+
+- Rune loads the GUI from the local sidecar. Catalog reads and MCP mutations
+  target the server that owns the routed session, even when two servers expose
+  identical directory and MCP names. Only the `server-write` capability is
+  requested. MCP connection state is read back from OpenCode.
+- Todo uses the public message cursor and staged revert boundary. Only completed
+  `todowrite` results affect the list. The legacy archive calls the existing
+  read-only RPC on the session's server. Rune does not yet include the
+  configuration preview for enabling Todo.
+- Direct Subagent discovery follows the public `parentID` cursor. Known-session
+  projections provide titles and activity when available; the native active
+  session endpoint also covers children the window has not opened. A
+  grandchild belongs to its own parent.
+- Skill activation requires confirmation on every use. The selected server's
+  unique Skill ID and source are re-read after confirmation, and a session or
+  connection change cancels the action. A refresh can retain the host's cached
+  rows while their activation controls wait for the catalog to become ready.
+- Limits reads the active composer's model through the existing
+  `opencode-navigator.quotas/read` RPC on the session's server and directory.
+  Refresh is explicit; the visible reset countdown only updates presentation.
+  An observed model, session, server, or relevant credential change invalidates the
+  existing result. A missing RPC and a failed request have distinct states.
+  The published Composer API does not expose a model-change signal or account
+  identity. This path does not use a local Codex account for a remote session.
+- Search Everything uses the same fuzzy ranking as TUI and Electron. The
+  shared query spans Skills, Subagents, MCP, and Actions. Skill review and
+  MCP connection changes keep the search open. The action list reuses the
+  Navigator allowlist; the Rune adapter can open a draft on the selected server
+  and navigate the public timeline's reported turns. Other actions show an
+  unavailable reason in search. Independent scroll restoration is still
+  unavailable: in the packaged 2.6.6 host, switching back after scrolling two
+  populated tabs lost the previous offset. The `ui.virtualList` probe opened a
+  filtered long list at its last rows even with a first-row target. Keep the
+  existing native list until the replacement preserves first-open navigation
+  as well as tab restoration.
+- Code Mode reads public `execute` tool states from the same message pages and
+  staged-revert boundary as Todo. Details show the code, full execute parameters,
+  response, and error where exposed. Static source references are labeled
+  `In code`; they are not nested MCP execution records. Rune currently places
+  activity in its own section. Changing routing still requires the existing
+  configuration preview and write path on the supported TUI or Electron hosts.
+- The Rune build does not yet share the Electron/TUI private preferences file
+  and lock. Its native Store does not expose that file, and server RPC handlers
+  cannot identify a trusted local GUI caller. Private scoped settings, grouped
+  MCP controls, Skill bookmarks, and Code Mode placement depend on that boundary.
+- Rune's local workspace file service does not provide equivalent selected-server
+  and global configuration sources or the write preconditions used by Navigator's
+  guarded JSONC previews. Todo enablement and Code Mode routing retain the
+  existing preview flows on the supported TUI and Electron hosts.
+- The selected-server quota RPC does not expose Codex Banked Resets discovery
+  or redemption. Automatic refresh, local account binding, and Banked Resets
+  are unavailable in Rune until the shared account and preference contracts
+  can be preserved.
+- Execute payloads use native scroll containers with selectable text and full
+  payload access. Rune 2.6.6 retained a response offset across a tab visit in
+  which the other view was not scrolled, but resetting occurred after scrolling
+  both views. `Layout.ScrollGet` and `ScrollSet` store numeric values without
+  setting a native container's offset.
+- Float uses the `window.overlay` viewport dimensions and the host's semantic
+  palette. Rune 2.6.0 and 2.6.3 lack those dimensions, so they use the native
+  panel and narrow drawer. Rune 2.6.6 exposes the dimensions and stacks overlays
+  below modals. The adapter checks the viewport rather than the host version.
+
+| Capability | Published Electron Desktop contract | Navigator integration constraint |
 | --- | --- | --- |
 | GUI loading | `./gui-experimental`, `@opencode/plugin/gui`, one CJS bundle through `gui/vite` | Load from global server configuration; a CLI-only plugin entry does not enable Desktop. Preserve the server plugin's historical identity. |
 | Data and requests | Reactive session `server.data` and live `server.client` | Resolve the selected session's server on every operation; the plugin-level client is the desktop sidecar, not an arbitrary remote session. |
@@ -61,13 +135,25 @@ Web adapter does not require a second implementation of product rules.
 
 Verification uses the same npm-style tarball in official checksum-verified Linux
 ARM64 Desktop packages under Xvfb. The earlier fixture retains the complete CDP
-interaction, geometry, and capture checks. The stable package runs native
-keyboard and AT-SPI checks because stable builds can intentionally disable CDP.
-Neither driver modifies the host package. Native macOS/Windows and multiple live
-Desktop windows are not claimed as real-host coverage; remote identity, independent
-window leases and concurrent shared-store writes are synthetic contracts. The
-unminified TUI remains limited to 360,000 bytes; the single-file GUI has its own
-675,000-byte budget.
+interaction, geometry, and capture checks. The later Electron package runs native
+keyboard and AT-SPI checks. The packaged Rune smoke uses the host's local
+inspect socket on an isolated virtual display without capturing screenshots.
+It registers a second disposable OpenCode server over authenticated loopback
+and checks same-directory routing. Rune 2.6.0, 2.6.3, 2.6.6, and 2.6.7 exercise
+manual Limits, the presentation countdown, retry, model changes, and all three
+Timeline jump actions in the packaged host. Rune 2.6.6 and 2.6.7 also exercise Float
+drag, resize, keyboard, bounds, theme changes, Home, modal yield, automatic
+narrow redocking, and the same Limits snapshot across Float/Dock. The lifecycle
+fixture checks that unchanged files retain trust after restarting Desktop and
+that changed files stay inactive if trust is deferred. It reopens Navigator after reload from
+Extensions → Plugins. A separate `--plugin-hot` run edits a disposable
+command-line plugin directory and observes the change in the open Settings page.
+The virtual-display smoke resizes the focused host window to 660 points to
+exercise the mobile panel and checks that search opened
+in a second main window stays out of the first window. Neither driver modifies
+the host package. Native macOS/Windows are not claimed as real-host coverage.
+The unminified TUI remains limited to 360,000 bytes; the single-file Electron
+GUI has its own 675,000-byte budget.
 
 Native Settings temporarily has no mounted session and may have no active tab.
 Navigator retains only a previously observed public session reference still
@@ -157,13 +243,13 @@ Sources: [GUI plugins](https://opencode.ai/docs/build/plugins/gui),
 
 ### Dependency audit limits
 
-The candidate's frozen install and peer graph pass, but its security audit is
-not clean. The supported 1.x plugin pins an older Effect beta and Zod; its Effect
-graph also carries TOML denial-of-service advisories. The supported 2.x utility
-package pins Glob and Minimatch versions with denial-of-service advisories.
-Navigator does not force incompatible transitive-major overrides or suppress the
-audit. Removal depends on compatible upstream fixes in the supported host graph;
-review these advisories again before publication.
+The production-only dependency audit reported no advisories. The full audit
+still reports advisories in the development graph after compatible updates to
+Cross-spawn, Tar and WS. The 1.x SDK pins older Cross-spawn, Effect and Zod
+versions; its Effect graph constrains TOML. Both 2.x SDKs pin Glob and Minimatch,
+and their packaging tools constrain Tar to the 7.x line. Navigator follows the
+published dependency ranges. Review the remaining advisories again before
+publication and take compatible upstream fixes when available.
 
 ### Selected-server quota services
 
@@ -193,6 +279,12 @@ review, refresh or account linking.
 | Model/variant | Saved session model and host pickers | Reactive prompt model, variant API and host pickers |
 | Provider usage | Codex's documented external protocol | Public Console/Go usage first; documented external sources outside coverage |
 | Package updates | Public plugin manager | Public plugin manager |
+
+OpenCode 2.6.0 exposes MCP Skills by exact catalog ID, but the public `skill://`
+path is derived from that ID and can be identical across different servers.
+Navigator requires confirmation for each use of a Skill with that virtual source
+or no source path. Keep this rule until the host exposes a verified originating
+server and resource identity for persisted trust.
 
 ## Focused Navigator Implementations
 
@@ -240,14 +332,16 @@ exercise migration only; they do not extend the supported host matrix.
 The published 2.2.6 TUI declarations are identical to 2.2.5. OpenTUI 0.8 retains
 the drawing-only paint-hook contract; renderer tests,
 nested dialogs and frame-level typing probes run against the updated runtime.
-Development uses Bun 1.4.5 and OpenTUI 0.9, leaving Solid/OpenTUI external so the
-host owns its runtime. The 1.x host ships older runtime modules; its actual smoke
-must pass rather than injecting the development modules into it.
+Development uses Bun 1.5.0 and OpenTUI 0.9.18, leaving Solid/OpenTUI external so the
+host owns its runtime. The OpenCode 2.6.7 theme package still requires OpenTUI
+0.9.18, and its client requires Effect 4.1.0. The 1.x host ships older runtime
+modules; its actual smoke must pass rather than injecting the development
+modules into it.
 
 OpenTUI 0.8 supports Node >=26.4.0 or Bun >=1.3.14. The updater verifies a staged
 target with an available compatible runtime before switching a recognized local
 wrapper. A lazy root import succeeding under an older Node does not prove full
-renderer/FFI support. CI and package verification use Node 26.13.1.
+renderer/FFI support. CI and package verification use Node 26.15.1.
 
 ### Deliberate Compatibility Pins
 
@@ -268,6 +362,15 @@ renderer/FFI support. CI and package verification use Node 26.13.1.
   Bun patches apply only in this repository, not transitively in consumer projects
   or the separately generated snapshot runtime manifest. Those installations may
   still report the upstream peer warning; this is not an upstream fix.
-- Bun remains pinned at **1.4.5**. Direct dependencies
+- Bun is pinned at **1.5.0**. Direct dependencies
   otherwise use their latest compatible stable releases; transitive updates stay
   within upstream ranges. Runtime peers remain host-owned and are not bundled.
+- The Electron build uses an exact development-only alias of `@opencode/plugin`
+  **2.5.1** for the public UI declarations and Vite preset. Production Electron
+  imports continue to resolve to the host's `@opencode/plugin/gui`. The V2 TUI and
+  server development SDK resolve to **2.6.7**. Remove the Electron alias when
+  the legacy Desktop entry is no longer supported.
+- The optional Copilot quota reader uses `@microsoft/copilot-sdk` **2.0.16**
+  through an explicitly spawned stdio runtime. It keeps temporary runtime data
+  in an isolated directory and disables automatic login. The model catalog
+  and quota requests continue to carry the selected host connection's token.

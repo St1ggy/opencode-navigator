@@ -1,3 +1,5 @@
+import { PROVIDER_QUOTA_RPC_ID } from '../quota'
+
 import type { Rpc } from '@opencode/schema/rpc'
 
 const text = { type: 'string', minLength: 1, maxLength: 512 } as const
@@ -16,7 +18,7 @@ const model = {
 } as const
 
 export const NavigatorQuotaRpc = {
-  id: 'opencode-navigator.quotas',
+  id: PROVIDER_QUOTA_RPC_ID,
   methods: {
     read: { input: model, output: { type: 'object', additionalProperties: true } },
     capabilities: {

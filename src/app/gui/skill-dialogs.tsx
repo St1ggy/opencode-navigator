@@ -66,6 +66,7 @@ export function createGuiSkillDialogs(
         <GuiSkillDialog
           ui={context.ui}
           skill={activation.skill}
+          canRememberTrust={activation.canRememberTrust}
           reason={reason()}
           ready={preferences.ready()}
           favorite={preferences.isFavoriteSkill(activation.skill)}

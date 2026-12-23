@@ -1,6 +1,6 @@
 import { applyEdits, findNodeAtLocation, getNodeValue, modify, parseTree } from 'jsonc-parser'
 
-import type { ExecuteRun, RoutingEntry, RoutingState } from './types'
+import type { RoutingEntry, RoutingState } from './types'
 import type { Node, ParseError } from 'jsonc-parser'
 
 function serverObject(value: unknown): value is Record<string, unknown> {
@@ -77,28 +77,4 @@ export function patchRouting(text: string, server: string, mode: 'code' | 'direc
   })
 
   return prefix + applyEdits(text, edits)
-}
-
-export function payloadText(payload: unknown) {
-  if (payload === undefined) return 'Not exposed by this host.'
-
-  return typeof payload === 'string' ? payload : JSON.stringify(payload, undefined, 2)
-}
-
-export function executeDuration(run: ExecuteRun, now: number) {
-  const start = run.started
-  const end = run.completed ?? (run.status === 'running' || run.status === 'streaming' ? now : undefined)
-
-  if (start === undefined || end === undefined || !Number.isFinite(start) || !Number.isFinite(end) || end < start)
-    return 'Duration unavailable'
-
-  return `${((end - start) / 1000).toFixed(1)}s`
-}
-
-export function executeTimestamp(value: number | undefined) {
-  if (value === undefined || !Number.isFinite(value)) return 'Not exposed by this host.'
-
-  const date = new Date(value)
-
-  return Number.isNaN(date.getTime()) ? 'Invalid host timestamp.' : date.toISOString()
 }

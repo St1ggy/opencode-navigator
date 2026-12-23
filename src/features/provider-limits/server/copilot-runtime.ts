@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { QuotaReadError } from './native-http'
 import { withinQuotaSignal } from './quota-deadline'
 
-import type { CopilotClient } from '@github/copilot-sdk'
-import type * as CopilotSDK from '@github/copilot-sdk'
+import type { CopilotClient } from '@microsoft/copilot-sdk'
+import type * as CopilotSDK from '@microsoft/copilot-sdk'
 
 type Runtime = {
   controller: AbortController
@@ -57,9 +57,9 @@ export function createCopilotRuntime(load: () => Promise<typeof CopilotSDK>, tim
 
         const client = new sdk.CopilotClient({
           mode: 'empty',
-          baseDirectory: directory,
-          useLoggedInUser: false,
-          logLevel: 'none',
+          runtime: sdk.RuntimeConnection.forSpawnedStdio({ baseDirectory: directory }),
+          github: { useLoggedInUser: false },
+          observability: { logLevel: 'none' },
         })
 
         runtime.client = client

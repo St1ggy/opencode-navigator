@@ -2,10 +2,10 @@ import { createCopilotRuntime } from './copilot-runtime'
 
 import type { ProviderQuotaSnapshot } from '../../../entities/provider-limit'
 import type { NativeQuotaRequest } from './native-context'
-import type * as CopilotSDK from '@github/copilot-sdk'
+import type * as CopilotSDK from '@microsoft/copilot-sdk'
 
 export function createCopilotQuotaReader(
-  load: () => Promise<typeof CopilotSDK> = () => import('@github/copilot-sdk'),
+  load: () => Promise<typeof CopilotSDK> = () => import('@microsoft/copilot-sdk'),
   timeoutMs = 10_000,
 ) {
   const runtime = createCopilotRuntime(load, timeoutMs)

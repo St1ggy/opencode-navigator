@@ -59,6 +59,17 @@ const expandedLayout = {
   mcp: true,
 }
 
+async function waitForDialog(setup: Awaited<ReturnType<typeof testRender>>, title: string) {
+  // The renderer can be idle before a dialog's deferred bundle has loaded.
+  await expect
+    .poll(async () => {
+      await setup.flush()
+
+      return setup.captureCharFrame()
+    })
+    .toContain(title)
+}
+
 test('Subagents show observed duration, retry, errors and recent under one limit', async () => {
   const startedAt = Date.now() - 123_000
   const child: SubagentViewItem = {
@@ -539,8 +550,7 @@ test('the built first-run wizard explains controls and changes section settings'
   )
 
   try {
-    await setup.renderOnce()
-    expect(setup.captureCharFrame()).toContain('Navigator setup')
+    await waitForDialog(setup, 'Navigator setup')
     expect(setup.captureCharFrame()).toContain('A control center that stays compact')
     expect(setup.captureCharFrame()).toContain('Progressive disclosure')
     expect(setup.captureCharFrame()).toContain('Navigator: ctrl+shift+b')
@@ -1121,10 +1131,9 @@ test('the built settings dialog saves the current layout as default', async () =
   })
 
   try {
-    await setup.flush()
+    await waitForDialog(setup, 'Navigator settings')
     const initialFrame = setup.captureCharFrame()
 
-    expect(initialFrame).toContain('Navigator settings')
     expect(initialFrame).toContain('Scope')
     expect(initialFrame).toContain('Presets')
     expect(initialFrame).toContain('Sections')
@@ -1266,7 +1275,7 @@ test('Sections edits limits with L and mouse without toggling visibility and res
 
   try {
     openSettings(api, preferences)
-    await setup.flush()
+    await waitForDialog(setup, 'Navigator settings')
     for (let index = 0; index < 4; index++) run('next')
     run('item-limit')
     await setup.flush()

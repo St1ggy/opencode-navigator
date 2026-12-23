@@ -1,4 +1,5 @@
 import { TextAttributes } from '@opentui/core'
+import { Show } from 'solid-js'
 
 import { SelectionBox, useIcons } from '../../../shared/ui'
 
@@ -8,7 +9,7 @@ export function SkillConfirmation(props: {
   api: TuiPluginApi
   skip: boolean
   active?: 'accept' | 'cancel'
-  onToggleSkip: () => void
+  onToggleSkip?: () => void
   onActive: (active: 'accept' | 'cancel') => void
   onAccept: () => void
   onCancel: () => void
@@ -21,13 +22,15 @@ export function SkillConfirmation(props: {
       <text fg={theme().accent} attributes={TextAttributes.BOLD}>
         {icons.icon('done')} Confirmation
       </text>
-      <box flexDirection="row" gap={1} onMouseDown={props.onToggleSkip}>
-        <text fg={props.skip ? theme().accent : theme().textMuted}>
-          {icons.icon(props.skip ? 'checked' : 'unchecked')}
-        </text>
-        <text fg={theme().text}>Don't show again for this skill</text>
-        <text fg={theme().textMuted}>({icons.key('space')})</text>
-      </box>
+      <Show when={props.onToggleSkip} fallback={<text fg={theme().textMuted}>Confirm each use of this source.</text>}>
+        <box flexDirection="row" gap={1} onMouseDown={props.onToggleSkip}>
+          <text fg={props.skip ? theme().accent : theme().textMuted}>
+            {icons.icon(props.skip ? 'checked' : 'unchecked')}
+          </text>
+          <text fg={theme().text}>Don't show again for this skill</text>
+          <text fg={theme().textMuted}>({icons.key('space')})</text>
+        </box>
+      </Show>
       <box flexDirection="row" justifyContent="flex-end">
         <SelectionBox
           paddingLeft={1}

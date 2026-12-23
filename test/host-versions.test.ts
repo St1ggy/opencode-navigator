@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 
 import metadata from '../package.json'
-import { hostVersions, smokeHostVersion } from '../scripts/host-versions.mjs'
+import { electronSmokeHostVersion, hostVersions, smokeHostVersion } from '../scripts/host-versions.mjs'
 import { publishedHost } from '../scripts/published-host.mjs'
 import { requiredContexts } from '../scripts/release/guards'
 
@@ -24,7 +24,7 @@ test('package admits both stable host endpoints and rejects other major lines', 
   ] as const) {
     const { minimum, latest } = hostVersions(line)
 
-    expect(metadata.devDependencies[peer]).toBe(metadata.peerDependencies[peer])
+    expect(Bun.semver.satisfies(latest, metadata.devDependencies[peer])).toBe(true)
     for (const version of [minimum, latest]) {
       expect(Bun.semver.satisfies(version, metadata.engines.opencode)).toBe(true)
       expect(Bun.semver.satisfies(version, metadata.peerDependencies[peer])).toBe(true)
@@ -34,6 +34,16 @@ test('package admits both stable host endpoints and rejects other major lines', 
     expect(Bun.semver.satisfies('3.0.0', metadata.peerDependencies[peer])).toBe(false)
   }
   expect(Bun.semver.satisfies('3.0.0', metadata.engines.opencode)).toBe(false)
+})
+
+test('Electron smoke targets its isolated SDK while V2 TUI uses the current SDK', () => {
+  const legacy = metadata.devDependencies['@opencode/plugin-electron'].replace('npm:@opencode/plugin@', '')
+  const { minimum, latest } = hostVersions('v2')
+
+  expect(electronSmokeHostVersion('minimum', '')).toBe(minimum)
+  expect(electronSmokeHostVersion('latest', '')).toBe(legacy)
+  expect(electronSmokeHostVersion('latest', minimum)).toBe(minimum)
+  expect(smokeHostVersion('v2', 'latest', '')).toBe(latest)
 })
 
 test('the release ruleset names stay independent of SDK upgrades', () => {

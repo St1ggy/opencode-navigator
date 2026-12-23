@@ -1,0 +1,14 @@
+{
+  "name": "navigator-rune-loader-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./gui-experimental": "./plugin.toml"
+  },
+  "files": [
+    "plugin.toml",
+    "init.js",
+    "session.js",
+    "quota.mjs"
+  ]
+}

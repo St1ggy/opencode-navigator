@@ -6,6 +6,13 @@ import { isNewerVersion } from '../shared/lib/version'
 import type { OpenCodeClient } from '@opencode/client'
 import type { ParseError } from 'jsonc-parser'
 
+type PluginPinClient = {
+  config: Pick<OpenCodeClient['config'], 'get'>
+  file: Pick<OpenCodeClient['file'], 'read'>
+  plugin: Pick<OpenCodeClient['plugin'], 'list'>
+  experimental: { file: Pick<OpenCodeClient['experimental']['file'], 'write'> }
+}
+
 export function exactNavigatorPin(target: string) {
   return /^opencode-navigator@(\d+\.\d+\.\d+)$/.exec(target)?.[1]
 }
@@ -62,7 +69,7 @@ export function pluginPinEdit(text: string, target: string, version: string) {
 }
 
 export async function advanceServerPin(
-  client: OpenCodeClient,
+  client: PluginPinClient,
   location: Parameters<OpenCodeClient['config']['get']>[0],
   target: string,
   version: string,

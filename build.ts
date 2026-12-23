@@ -324,7 +324,7 @@ for (const entrypoint of ['src/server.ts', 'src/rpc.ts', 'src/project-profile.ts
     naming: { entry: '[name].[ext]' },
     external: [
       '@opencode/plugin',
-      '@github/copilot-sdk',
+      '@microsoft/copilot-sdk',
       '@opencode/schema',
       '@opencode/client',
       '@opentui/core',

@@ -1,6 +1,6 @@
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": { "allowJs": true },
+  "extends": "./tsconfig.gui.json",
+  "compilerOptions": { "allowJs": true, "types": ["bun", "node"] },
   "include": [
     "src",
     "test",

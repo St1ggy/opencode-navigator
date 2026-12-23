@@ -1,9 +1,6 @@
-export type McpItem = {
-  name: string
-  status: 'connected' | 'disabled' | 'failed' | 'needs_auth' | 'needs_client_registration' | 'pending'
-  error?: string
-  title?: string
-}
+import type { McpItem } from '../catalog'
+
+export type { McpItem } from '../catalog'
 
 export type McpSource = {
   list(target: { routing: { directory?: string; workspace?: string } }): readonly McpItem[]
