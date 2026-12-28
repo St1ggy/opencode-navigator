@@ -33,6 +33,9 @@ export function executePayloadContent(kind: ExecutePayload, value: unknown, raw:
   if (kind === 'input' && object(value) && typeof value.code === 'string')
     return { text: value.code, language: 'javascript', available: true }
 
+  if (kind === 'error' && object(value) && typeof value.message === 'string' && value.message.trim())
+    return { text: value.message, language: undefined, available: true }
+
   if (kind === 'output' && Array.isArray(value) && value.length === 1) {
     const part: unknown = value[0]
 

@@ -26,13 +26,12 @@ function message(id, name, state, created) {
 }
 
 /**
- * @param {string} content
- * @param {'pending' | 'completed'} status
+ * @param {Array<{ content: string, status: 'pending' | 'in_progress' | 'completed' | 'cancelled' }>} todos
  */
-function todo(content, status) {
+function todo(todos) {
   return {
     status: 'completed',
-    input: { todos: [{ content, status }] },
+    input: { todos },
     content: [{ type: 'text', text: 'Synthetic Todo result' }],
   }
 }
@@ -63,7 +62,12 @@ function monitoringTranscript() {
   const completed = message(
     'msg_fixture_todo_latest',
     'todowrite',
-    todo('Synthetic completed task', 'completed'),
+    todo([
+      { content: 'Synthetic completed task', status: 'completed' },
+      { content: 'Synthetic in-progress task', status: 'in_progress' },
+      { content: 'Synthetic not started task', status: 'pending' },
+      { content: 'Synthetic cancelled task', status: 'cancelled' },
+    ]),
     now - 3000,
   )
   const reply = {
@@ -82,7 +86,12 @@ function monitoringTranscript() {
 
   return [
     prompt('msg_fixture_timeline_first', 'Synthetic first prompt', now - 8000),
-    message('msg_fixture_todo_first', 'todowrite', todo('Synthetic pending task', 'pending'), now - 7000),
+    message(
+      'msg_fixture_todo_first',
+      'todowrite',
+      todo([{ content: 'Synthetic pending task', status: 'pending' }]),
+      now - 7000,
+    ),
     message(
       'msg_fixture_execute_old',
       'execute',
@@ -95,14 +104,17 @@ function monitoringTranscript() {
       {
         status: 'error',
         input: { code: 'tools[dynamicName]({})' },
-        error: { type: 'unknown', message: 'Synthetic Execute failure' },
+        error: { type: 'unknown', message: 'Synthetic Execute failure\n'.repeat(60) },
       },
       now - 5000,
     ),
     message(
       'msg_fixture_execute_latest',
       'execute',
-      result('tools.lookup({}); tools.catalog.list({});', 'Synthetic Execute response'),
+      result(
+        `tools.lookup({}); tools.catalog.list({});\n// ${'wide '.repeat(64)}\n${'// Synthetic input\n'.repeat(60)}`,
+        'Synthetic Execute response\n'.repeat(60),
+      ),
       now - 4000,
     ),
     completed,

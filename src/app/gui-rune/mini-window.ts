@@ -112,5 +112,27 @@ export function createRuneMiniWindow(context: WindowContext, routed: () => Sessi
     }
   }
 
-  return { canFloat, showing, show, dock, overlay }
+  function settings(session: Session) {
+    const active = showing()
+
+    return {
+      active,
+      canFloat: canFloat(),
+      change() {
+        if (Dialog.AnyOpen() || active !== showing()) return
+
+        if (active) dock(session)
+        else show(session)
+      },
+      reset() {
+        if (!sameRuneSession(session, routed()) || Dialog.AnyOpen()) return
+
+        drag = undefined
+        rect = undefined
+        changed.Fire()
+      },
+    }
+  }
+
+  return { canFloat, showing, show, dock, overlay, settings }
 }

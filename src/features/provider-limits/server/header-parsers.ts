@@ -30,6 +30,7 @@ function counterWindow(
   label: string,
   unit: string,
   durationMinutes?: number,
+  parseReset = reset,
 ): QuotaWindow[] {
   const total = number(headers.get(`${prefix}limit-${suffix}`))
   const remaining = number(headers.get(`${prefix}remaining-${suffix}`))
@@ -41,7 +42,7 @@ function counterWindow(
   )
     return []
 
-  const resetsAt = reset(headers.get(`${prefix}reset-${suffix}`), now)
+  const resetsAt = parseReset(headers.get(`${prefix}reset-${suffix}`), now)
 
   return [
     {
@@ -59,19 +60,35 @@ function counterWindow(
   ]
 }
 
+function milliseconds(value: string | null) {
+  return value && /^\d{13}$/.test(value) ? Number(value) / 1000 : undefined
+}
+
+function veniceHeaders(modelID: string, headers: Headers, now: number) {
+  return ['requests', 'tokens'].flatMap((field) => {
+    const minutes = field === 'tokens' ? 1 : undefined
+    const rows = counterWindow(modelID, headers, now, 'x-ratelimit-', field, field, field, minutes, milliseconds)
+
+    return rows.filter((row) => row.used === undefined || row.used >= 0)
+  })
+}
+
 export function nativeHeaderWindows(
   providerID: string,
   modelID: string,
   headers: Headers,
   now = Date.now(),
 ): QuotaWindow[] {
+  if (providerID === 'venice') return veniceHeaders(modelID, headers, now)
+
   const windows: QuotaWindow[] = []
   const add = (prefix: string, suffix: string, label: string, unit: string, durationMinutes?: number) => {
     windows.push(...counterWindow(modelID, headers, now, prefix, suffix, label, unit, durationMinutes))
   }
 
   const genericFields = ['openai', 'groq', 'azure'].includes(providerID) ? ['requests', 'tokens', 'project-tokens'] : []
-  const groqPeriods: Record<string, number> = { requests: 1440, tokens: 1, 'project-tokens': 1 }
+  const periodsByField: Record<string, number> =
+    providerID === 'groq' ? { requests: 1440, tokens: 1, 'project-tokens': 1 } : {}
 
   for (const field of genericFields) {
     add(
@@ -79,9 +96,18 @@ export function nativeHeaderWindows(
       field,
       field.replaceAll('-', ' '),
       field === 'requests' ? 'requests' : 'tokens',
-      providerID === 'groq' ? groqPeriods[field] : undefined,
+      periodsByField[field],
     )
   }
+
+  if (providerID === 'mistral') {
+    // Calendar months vary in length. A 429 alone can also mean temporary model capacity loss.
+    add('x-ratelimit-', 'req-second', 'Requests / second', 'requests', 1 / 60)
+    add('x-ratelimit-', 'req-minute', 'Requests / minute', 'requests', 1)
+    add('x-ratelimit-', 'tokens-minute', 'Tokens / minute', 'tokens', 1)
+    add('x-ratelimit-', 'tokens-month', 'Tokens / month', 'tokens')
+  }
+
   const periodDurations: Record<string, number> = { minute: 1, hour: 60, day: 1440 }
   const periods = providerID === 'cerebras' ? ['minute', 'hour', 'day'] : []
 
@@ -106,13 +132,14 @@ export function nativeHeaderWindows(
   if (['fireworks-ai', 'fireworks'].includes(providerID)) {
     for (const [field, label] of [
       ['prompt', 'Total prompt throughput'],
-      ['cache-adjusted-prompt', 'Uncached prompt throughput'],
+      ['uncached-prompt', 'Uncached prompt throughput'],
+      ['cache-adjusted-prompt', 'Cache-adjusted prompt throughput'],
       ['generated', 'Output throughput'],
     ]) {
       const total = number(headers.get(`x-ratelimit-limit-tokens-${field}`))
 
       if (total !== undefined && total >= 0)
-        windows.push({ id: `fireworks-${field}`, label, modelID, total, unit: 'tokens/s', kind: 'configured_limit' })
+        windows.push({ id: `fireworks-${field}`, label, modelID, total, unit: 'tokens/min', kind: 'configured_limit' })
     }
   }
 

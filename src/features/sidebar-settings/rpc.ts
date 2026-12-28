@@ -1,3 +1,5 @@
+import { NAVIGATOR_PROFILES_RPC_ID } from './rpc-id'
+
 import type { Rpc } from '@opencode/schema/rpc'
 
 const text = { type: 'string', minLength: 1, maxLength: 1_000_000 } as const
@@ -5,7 +7,7 @@ const text = { type: 'string', minLength: 1, maxLength: 1_000_000 } as const
 export type ProjectProfilePreview = { token: string; after: string; file: string }
 
 export const NavigatorProfilesRpc = {
-  id: 'opencode-navigator.profiles',
+  id: NAVIGATOR_PROFILES_RPC_ID,
   methods: {
     defaults: {
       input: { type: 'object', properties: { sessionID: text }, additionalProperties: false },

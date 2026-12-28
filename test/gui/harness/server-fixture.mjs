@@ -15,6 +15,21 @@ export default Plugin.define({
     const modelID = Model.ID.make('synthetic-model')
 
     await host.provider.transform((editor) => {
+      for (const id of ['synthetic-console', 'opencode-go']) {
+        const consoleID = Provider.ID.make(id)
+
+        editor.add({
+          info: {
+            ...Provider.Info.empty(consoleID),
+            name: id === 'opencode-go' ? 'Synthetic Go' : 'Synthetic Console',
+            integrationID: 'opencode',
+            activation: 'enabled',
+            package: '@ai-sdk/openai',
+            settings: { baseURL: 'http://127.0.0.1:1/no-inference' },
+          },
+          models: [{ ...Model.Info.default(consoleID, modelID), name: 'Synthetic workspace model' }],
+        })
+      }
       editor.add({
         info: {
           ...Provider.Info.empty(providerID),

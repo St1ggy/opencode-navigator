@@ -11,6 +11,30 @@ export type ExecuteRun = {
   nested: 'unavailable'
 }
 
+export function activeExecuteRun(run: ExecuteRun) {
+  return run.status === 'running' || run.status === 'streaming'
+}
+
+export function executeActivity(
+  runs: readonly ExecuteRun[],
+  selected?: 'active' | 'recent',
+  expanded = false,
+  limit = 5,
+) {
+  const active = runs.filter((run) => activeExecuteRun(run))
+  const recent = runs.filter((run) => !activeExecuteRun(run))
+  const tab = selected ?? (active.length > 0 || runs.length === 0 ? 'active' : 'recent')
+  const rows = tab === 'active' ? active : recent
+
+  return {
+    tab,
+    counts: { active: active.length, recent: recent.length },
+    visible: expanded || !limit ? rows : rows.slice(0, limit),
+    expanded,
+    extra: limit ? Math.max(0, rows.length - limit) : 0,
+  }
+}
+
 function object(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }

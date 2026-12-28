@@ -27,7 +27,9 @@ function delay(milliseconds: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, milliseconds))
 }
 
-export function createPreferencesStore(stateDirectory: string): PreferencesStore {
+export function createPreferencesStore(stateDirectory: string): PreferencesStore & {
+  claimStartup(version: string): Promise<{ first: boolean; previous?: string }>
+} {
   // Keep the established directory and lock shared with earlier releases.
   const directory = join(stateDirectory, LEGACY_PLUGIN_ID)
   const file = join(directory, 'preferences.json')
@@ -261,6 +263,27 @@ export function createPreferencesStore(stateDirectory: string): PreferencesStore
   }
 
   return {
+    claimStartup(version) {
+      return withLock(async () => {
+        const current = (await read()) ?? emptyPreferencesDocument()
+        const first = current.user.onboardingCompleted !== true
+        const last = current.user.lastNavigatorVersion
+        const previous = last === version ? undefined : last
+
+        if (first || last !== version)
+          await write(
+            applyPreferencesUpdate(current, {
+              user: {
+                onboardingCompleted: true,
+                lastNavigatorVersion: version,
+                ...(previous && { previousNavigatorVersion: previous }),
+              },
+            }),
+          )
+
+        return { first, previous }
+      })
+    },
     load() {
       return withLock(async () => (await read()) ?? emptyPreferencesDocument())
     },

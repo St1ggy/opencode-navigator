@@ -11,20 +11,23 @@ export type CodexLimit = {
 }
 
 export function codexQuotaWindows(
-  usage: { rateLimits: CodexLimit; rateLimitsByLimitId: Record<string, CodexLimit> | null },
+  usage: { rateLimits?: CodexLimit | null; rateLimitsByLimitId: Record<string, CodexLimit> | null },
   modelID: string,
 ): QuotaWindow[] {
   const buckets = new Map<string, CodexLimit>()
   const legacy = usage.rateLimits
 
   // The single-bucket field is the protocol's backward-compatible ordinary usage view.
-  if (legacy.limitId === 'codex' || (!legacy.limitId && !legacy.normalModelSlug)) buckets.set('codex', legacy)
+  if (legacy && (legacy.limitId === 'codex' || (!legacy.limitId && !legacy.normalModelSlug)))
+    buckets.set('codex', legacy)
 
   const entries = Object.entries(usage.rateLimitsByLimitId ?? {})
 
-  for (const [key, limit] of entries) buckets.set(limit.limitId ?? key, limit)
+  for (const [key, limit] of entries) {
+    if (limit && (!limit.limitId || limit.limitId === key)) buckets.set(key, limit)
+  }
 
-  if (legacy.limitId && !buckets.has(legacy.limitId)) buckets.set(legacy.limitId, legacy)
+  if (legacy?.limitId && !buckets.has(legacy.limitId)) buckets.set(legacy.limitId, legacy)
 
   return [...buckets].flatMap(([id, limit]) => {
     const account = id === 'codex'

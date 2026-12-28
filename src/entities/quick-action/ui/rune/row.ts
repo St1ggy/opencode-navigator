@@ -1,15 +1,14 @@
-export type RuneQuickAction = { id: string; label: string; disabled?: string; run?: () => void }
+import type { QuickActionId } from '../../../../shared/config'
 
-export function renderRuneQuickAction(ui: UiLibrary, action: RuneQuickAction, prefix = '', beforeRun?: () => void) {
+export type RuneQuickAction = { id: QuickActionId; label: string; disabled?: string; run?: () => void }
+
+export function renderRuneQuickAction(ui: UiLibrary, action: RuneQuickAction, prefix = '') {
   const control = ui.button({
     key: `${prefix}${action.id}`,
     text: 'Run',
     label: `Run ${action.label}`,
     disabled: Boolean(action.disabled) || !action.run,
-    onPress: () => {
-      beforeRun?.()
-      action.run?.()
-    },
+    onPress: action.run,
   })
 
   return ui.settingsRow({ id: `${prefix}${action.id}`, title: action.label, description: action.disabled }, control)

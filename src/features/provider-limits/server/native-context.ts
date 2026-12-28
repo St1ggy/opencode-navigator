@@ -5,6 +5,7 @@ import type { Credential } from '@opencode/schema/credential'
 export type NativeQuotaRequest = {
   model: SelectedModel
   apiModelID: string
+  billingTarget?: string | false
   provider: ProviderInfo
   canonical: string
   connection: ConnectionInfo

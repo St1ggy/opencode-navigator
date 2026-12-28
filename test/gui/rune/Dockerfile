@@ -22,8 +22,11 @@ RUN case "$DESKTOP_ARCH" in arm64) cli_arch=arm64 ;; amd64) cli_arch=x64 ;; *) e
     ln -s "/opt/navigator-rune-cli/node_modules/@opencode/cli-linux-${cli_arch}/bin/opencode" /usr/local/bin/navigator-rune-server
 
 COPY test/gui/rune/run.mjs ./run.mjs
+COPY test/gui/rune/address-tls.mjs ./address-tls.mjs
+COPY test/gui/rune/workspace-server.mjs ./workspace-server.mjs
 COPY test/gui/rune/accessibility.py ./accessibility.py
 COPY test/gui/rune/mcp-fixture.mjs ./mcp-fixture.mjs
+COPY --chmod=755 test/gui/harness/codex-fixture.mjs /usr/local/bin/codex
 
 # Prevent the virtual display from resetting between short-lived X11 clients and Desktop restarts.
 CMD ["dbus-run-session", "--", "xvfb-run", "--auto-servernum", "--error-file=/dev/stderr", "--server-args=-noreset -screen 0 1280x900x24", "node", "/opt/navigator-rune-smoke/run.mjs"]

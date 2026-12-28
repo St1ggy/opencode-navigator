@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -18,6 +18,10 @@ assert.equal(option, '--fixture')
 assert.ok(['loader', 'native'].includes(mode), 'Select the loader or native fixture.')
 
 const artifacts = mkdtempSync(join(tmpdir(), 'navigator-rune-smoke-'))
+const snapshots = join(artifacts, 'provider-snapshots.json')
+
+// eslint-disable-next-line sonarjs/no-os-command-from-path -- Use the runner's installed Bun.
+writeFileSync(snapshots, execFileSync('bun', ['test/gui/rune/provider-snapshots.mjs'], { cwd: root, timeout: 30_000 }))
 const image = `navigator-rune-smoke:${version}-${arch}`
 const container = `navigator-rune-smoke-${randomUUID()}`
 
@@ -38,13 +42,19 @@ function pack(directory, required) {
 }
 
 const navigator = pack(root, ['dist/tui.js', 'dist/server.js', 'dist/rpc.js', 'dist/gui-experimental.cjs'])
-const fixture = pack(join(root, 'test/gui/rune/fixtures'), ['plugin.toml', 'init.js', 'session.js', 'quota.mjs'])
+const fixture = pack(join(root, 'test/gui/rune/fixtures'), [
+  'plugin.toml',
+  'init.js',
+  'session.js',
+  'quota.mjs',
+  'model.mjs',
+])
 const native =
   mode === 'native'
     ? pack(
         // eslint-disable-next-line sonarjs/no-os-command-from-path -- Use the runner's installed Bun.
         execFileSync('bun', ['scripts/build-rune.ts'], { cwd: root, encoding: 'utf8', timeout: 120_000 }).trim(),
-        ['plugin.toml', 'init.js', 'LICENSE'],
+        ['plugin.toml', 'init.js', 'LICENSE', 'icons/navigator-bookmark.svg', 'icons/navigator-bookmark-active.svg'],
       )
     : undefined
 
@@ -81,16 +91,22 @@ try {
       `NAVIGATOR_RUNE_RESTART_FIXTURE=${process.env.NAVIGATOR_RUNE_RESTART_FIXTURE ?? '0'}`,
       '-e',
       `NAVIGATOR_RUNE_HOT_FIXTURE=${process.env.NAVIGATOR_RUNE_HOT_FIXTURE ?? '0'}`,
+      '-e',
+      `NAVIGATOR_RUNE_IPV6=${process.env.NAVIGATOR_RUNE_IPV6 ?? '0'}`,
+      '-e',
+      `NAVIGATOR_RUNE_TLS=${process.env.NAVIGATOR_RUNE_TLS ?? '0'}`,
       '--mount',
       `type=bind,src=${navigator},dst=/input/navigator.tgz,readonly`,
       '--mount',
       `type=bind,src=${fixture},dst=/input/fixture.tgz,readonly`,
+      '--mount',
+      `type=bind,src=${snapshots},dst=/input/provider-snapshots.json,readonly`,
       ...(native
         ? ['--mount', `type=bind,src=${native},dst=/input/native.tgz,readonly`, '-e', 'NAVIGATOR_RUNE_NATIVE_FIXTURE=1']
         : []),
       image,
     ],
-    { cwd: root, stdio: 'inherit', timeout: 300_000 },
+    { cwd: root, stdio: 'inherit', timeout: native ? 720_000 : 300_000 },
   )
 } catch (error) {
   // Stop only this runner's disposable container if Docker timed out.

@@ -1,3 +1,4 @@
+import { resetCreditLifetime } from '../../../../entities/provider-limit/quota'
 import { quotaBalanceValue } from '../../model/balance-value'
 
 import { renderQuotaWindow } from './quota-window'
@@ -8,6 +9,9 @@ export type RuneLimitsPanel = {
   status: 'no-model' | 'unavailable' | 'idle' | 'loading' | 'setup' | 'error' | 'ready'
   snapshot?: ProviderQuotaSnapshot
   refresh?: () => Promise<void>
+  link?: () => Promise<void>
+  showCredits?: (body: string) => void
+  pendingReset?: boolean
   absolute?: ReadonlySet<string>
   toggleReset?: (id: string) => void
 }
@@ -24,6 +28,9 @@ function renderSnapshot(ui: UiLibrary, panel: RuneLimitsPanel, snapshot: Provide
   if (snapshot.availability !== 'ready')
     return ui.text(snapshot.message ?? `Provider limits: ${snapshot.availability.replaceAll('_', ' ')}`, {
       color: 'text-weak',
+      w: 'full',
+      minW: 0,
+      wrap: true,
     })
 
   const now = Date.now()
@@ -47,22 +54,59 @@ function renderSnapshot(ui: UiLibrary, panel: RuneLimitsPanel, snapshot: Provide
 
 export function renderRuneLimits(ui: UiLibrary, panel: RuneLimitsPanel) {
   const message = statusMessage[panel.status]
+  const resets = panel.snapshot?.bankedResets
+  const credits = resets?.credits
+  const show = panel.showCredits
+  const banked =
+    show && (panel.pendingReset || (resets && (resets.availableCount > 0 || credits?.length)))
+      ? ui.button({
+          key: 'limits-banked-resets',
+          text: panel.pendingReset ? 'Banked Resets (pending)' : `Banked Resets (${resets?.availableCount})`,
+          onPress: () => {
+            const details = credits
+              ?.map((credit) =>
+                [
+                  credit.title || `Credit ${credit.id}`,
+                  `${credit.status} · ${resetCreditLifetime(credit, Date.now()).label}`,
+                  credit.description,
+                ]
+                  .filter(Boolean)
+                  .join('\n'),
+              )
+              .join('\n\n')
 
-  return ui.col({ gap: 8, w: 'full' }, [
-    ui.row({ gap: 8, align: 'center' }, [
-      ui.text('Limits', { weight: 'semibold', color: 'text-strong' }),
-      ui.spacer(),
+            const count = resets ? `${resets.availableCount} available` : 'Available count unknown'
+
+            show(`${count}\n\n${details || 'The provider did not supply individual credit details.'}`)
+          },
+        })
+      : null
+
+  return {
+    actions: [
+      ...(banked ? [banked] : []),
       panel.status === 'loading'
         ? ui.loader({ label: 'Reading provider limits' })
         : ui.iconButton({
             key: 'limits-refresh',
             icon: 'refresh',
+            size: 'small',
             label: 'Refresh Limits',
+            help: 'Refresh Limits',
             disabled: !panel.refresh,
             onPress: panel.refresh,
           }),
-    ]),
-    message ? ui.text(message, { color: 'text-weak' }) : null,
-    panel.snapshot ? renderSnapshot(ui, panel, panel.snapshot) : null,
-  ])
+    ],
+    body: () => [
+      message ? ui.text(message, { color: 'text-weak', w: 'full', minW: 0, wrap: true }) : null,
+      panel.snapshot ? renderSnapshot(ui, panel, panel.snapshot) : null,
+      panel.link
+        ? ui.button({
+            key: 'limits-link-codex',
+            text: panel.snapshot?.availability === 'ready' ? 'Relink Codex account' : 'Link Codex account',
+            onPress: () => void panel.link?.(),
+          })
+        : null,
+    ],
+  }
 }

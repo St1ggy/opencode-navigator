@@ -22,12 +22,13 @@ export function projectWorkspaceUsage(
   info: WorkspaceUsage,
   model: SelectedModel,
   provider: { id: string; name: string; integrationID?: string },
-  costs: readonly { input: number }[] = [],
+  costs: readonly { input: number }[] | 'free' = [],
 ): ProviderQuotaSnapshot {
   if (!info.workspace.id || provider.id !== model.providerID || provider.integrationID !== 'opencode')
     throw new Error('Workspace usage does not match the active provider')
 
   let windows: QuotaWindow[] = []
+  let message: string | undefined
 
   if (provider.id === 'opencode-go') {
     windows = Object.entries(info.go ?? {}).map(([id, meter]) => {
@@ -52,13 +53,19 @@ export function projectWorkspaceUsage(
         limited: meter.limited,
       }
     })
-  } else if (!(costs.length > 0 && costs.every((cost) => cost.input === 0))) {
+  } else if (costs !== 'free' && !(costs.length > 0 && costs.every((cost) => cost.input === 0))) {
     windows = info.budgets.flatMap((budget) => {
       const entry = budget.models.find((item) => item.providerID === model.providerID && item.modelID === model.modelID)
 
       if (budget.coverage === 'models' && !entry) return []
 
-      const spent = budget.per === 'model' && entry ? (entry.spent ?? 0) : budget.spent
+      const spent = budget.per === 'model' ? entry?.spent : budget.spent
+
+      if (spent === undefined) {
+        message = 'Model spending is missing for one or more workspace budgets.'
+
+        return []
+      }
 
       if (
         [spent, budget.limit, budget.resetsAt].some((value) => !Number.isFinite(value)) ||
@@ -85,6 +92,12 @@ export function projectWorkspaceUsage(
     })
   }
 
+  if (windows.length === 0)
+    message ??=
+      provider.id === 'opencode-go'
+        ? 'No Go allowance was reported for this workspace.'
+        : 'No workspace budgets apply to this model.'
+
   return {
     model,
     providerId: provider.id,
@@ -94,11 +107,6 @@ export function projectWorkspaceUsage(
     fetchedAt: Date.now(),
     availability: 'ready',
     windows,
-    ...(windows.length === 0 && {
-      message:
-        provider.id === 'opencode-go'
-          ? 'No Go allowance was reported for this workspace.'
-          : 'No workspace budgets apply to this model.',
-    }),
+    ...(message && { message }),
   }
 }

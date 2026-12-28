@@ -1,8 +1,16 @@
-import { SEARCH_GROUPS, searchResults } from '../../model/ranking'
+import { renderRuneBookmark } from '../../../../shared/ui/rune'
+import { SEARCH_GROUPS } from '../../model/ranking'
 
+import type { RuneBookmarkControl, RuneScrollViews } from '../../../../shared/ui/rune'
 import type { SearchEntry, SearchGroup } from '../../model/ranking'
 
-export type RuneSearchRow = SearchEntry & { group: SearchGroup; render(): UiNode }
+export type RuneSearchRow = SearchEntry & {
+  group: SearchGroup
+  activate?: () => void
+  bookmark?: RuneBookmarkControl
+  detail?: string
+  render(activate: () => void): UiNode
+}
 export type RuneSearchTab = {
   rows: RuneSearchRow[]
   status: ResourceStatus | 'unavailable'
@@ -10,29 +18,48 @@ export type RuneSearchTab = {
 }
 
 const icons = { Skills: 'sparkles', Subagents: 'users', MCP: 'plug', Actions: 'bolt' } as const
-const items = SEARCH_GROUPS.map((group) => ({ id: group, label: group, icon: icons[group] }))
+
+function renderSearchRow(ui: UiLibrary, row: RuneSearchRow, selected: boolean, activate: () => void) {
+  const { bookmark, detail } = row
+
+  return ui.row({ key: row.id, w: 'full', radius: 6, selected, align: 'center', gap: 4 }, [
+    renderRuneBookmark(ui, `search-bookmark-${row.id}`, row.title, bookmark),
+    ui.col({ grow: 1, minW: 0 }, [
+      row.render(activate),
+      detail ? ui.text(detail, { color: 'text-weak', px: 6, truncate: true, noWrap: true }) : null,
+    ]),
+  ])
+}
 
 export function renderRuneSearch(
   ui: UiLibrary,
   panel: {
     editor: Editor
+    scroll: RuneScrollViews
     group: SearchGroup
     tab: RuneSearchTab
+    counts: Partial<Record<SearchGroup, number>>
+    selected?: RuneSearchRow
+    matches: RuneSearchRow[]
+    activate(row: RuneSearchRow): void
     select(group: SearchGroup): void
     close(): void
   },
 ) {
-  const { editor, group, tab } = panel
-  const query = editor.Text()
-  const matches = searchResults(tab.rows, query)
+  const { editor, group, tab, counts, selected, matches } = panel
   const loading = tab.status === 'loading' && tab.rows.length === 0
-  const results =
-    matches.length > 0
-      ? ui.settingsList(
-          { w: 'full' },
-          matches.map((row) => row.render()),
-        )
-      : null
+  const items = SEARCH_GROUPS.map((id) => ({ id, label: id, icon: icons[id], badge: counts[id]?.toString() }))
+  const categories = {
+    key: 'search-everything-tabs',
+    label: 'Search categories',
+    items,
+    value: group,
+    onChange: ({ value }: UiEvent) => {
+      const next = SEARCH_GROUPS.find((item) => item === value)
+
+      if (next) panel.select(next)
+    },
+  }
   let notice = 'No matching results.'
 
   if (tab.status === 'error') notice = `Could not load ${group}.`
@@ -45,20 +72,14 @@ export function renderRuneSearch(
       icon: 'magnifying-glass',
       placeholder: 'Search Everything',
       label: 'Search Everything query',
-      clearable: query.length > 0,
+      clearable: editor.Text().length > 0,
+      keys: ['ArrowUp', 'ArrowDown'],
+      onSubmit: () => {
+        if (selected) panel.activate(selected)
+      },
     }),
     ui.row({ gap: 8, align: 'center' }, [
-      ui.segmented({
-        key: 'search-everything-tabs',
-        label: 'Search categories',
-        items,
-        value: group,
-        onChange: ({ value }) => {
-          const next = SEARCH_GROUPS.find((item) => item === value)
-
-          if (next) panel.select(next)
-        },
-      }),
+      typeof ui.tabs === 'function' ? ui.tabs({ ...categories, size: 'small' }) : ui.segmented(categories),
       ui.spacer(),
       tab.refresh
         ? ui.iconButton({
@@ -70,11 +91,11 @@ export function renderRuneSearch(
           })
         : null,
     ]),
-    ui.text(group, { weight: 'semibold', color: 'text-strong' }),
-    ui.col({ key: `search-results-${group}`, scrollY: true, minH: 0, grow: 1 }, [
+    ui.text(group, { key: `search-active-${group}`, weight: 'semibold', color: 'text-strong' }),
+    panel.scroll.render(ui, `search-results-${group}`, [
       loading ? ui.loader({ label: `Loading ${group} results` }) : null,
-      !loading && (!results || tab.status === 'error') ? ui.text(notice, { color: 'text-weak' }) : null,
-      results,
+      !loading && (matches.length === 0 || tab.status === 'error') ? ui.text(notice, { color: 'text-weak' }) : null,
+      ...matches.map((row) => renderSearchRow(ui, row, row === selected, () => panel.activate(row))),
     ]),
     ui.row({ justify: 'end' }, [
       ui.button({

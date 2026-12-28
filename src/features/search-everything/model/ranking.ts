@@ -10,6 +10,13 @@ export type SearchEntry = {
   information?: { title: string; body: string }
 }
 
+export function selectedSearchResult<Result extends SearchEntry>(
+  rows: readonly Result[],
+  id?: string,
+): Result | undefined {
+  return rows.find((item) => item.id === id) ?? rows[0]
+}
+
 function fuzzyScore(needle: string, value: string) {
   const text = value.toLocaleLowerCase()
   const position = text.indexOf(needle)

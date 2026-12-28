@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 
+import { providerAccountIdentity } from '../../../entities/provider-limit/server'
 import { providerQuotaCapability } from '../model/provider-capabilities'
 
 import { createCopilotQuotaReader } from './copilot-quotas'
@@ -27,11 +28,45 @@ export type ReadTarget = {
 }
 type Captured = { key: string; generation: number }
 
+async function codexConnection(host: Context, input: NativeQuotaRequest) {
+  const { connection, model, provider, credential, signal } = input
+
+  if (
+    connection.type !== 'credential' ||
+    connection.method !== 'oauth' ||
+    connection.status ||
+    !host.session?.get ||
+    host.location.workspaceID ||
+    provider.id !== model.providerID
+  )
+    return
+
+  const session = await withinQuotaSignal(signal, () => host.session.get({ sessionID: model.sessionID }))
+
+  if (session.id !== model.sessionID || session.location.directory !== host.location.directory) return
+
+  const account = providerAccountIdentity(provider, [
+    { id: connection.id, active: true, integrationID: 'openai', value: credential },
+  ])
+
+  if (account.status !== 'ready' || account.method !== 'oauth' || account.providerID !== 'openai') return
+
+  return (await withinQuotaSignal(signal, () => sameNativeConnection(host, input))) ? account : undefined
+}
+
 function key(input: NativeQuotaRequest) {
   return JSON.stringify([
     input.model.providerID,
     input.model.modelID,
+    input.apiModelID,
     input.model.variant,
+    input.canonical,
+    input.provider.integrationID,
+    input.billingTarget,
+    createHash('sha256')
+      .update(String(input.provider.settings?.baseURL ?? ''))
+      .digest('hex'),
+    input.credential.type,
     input.connectionID,
     createHash('sha256').update(input.token).digest('hex'),
   ])
@@ -49,6 +84,10 @@ function rejectedRead(model: SelectedModel, error: unknown, input?: NativeQuotaR
     403: 'permission_required',
     404: 'unsupported',
   }
+  const permission =
+    input?.canonical === 'anthropic'
+      ? 'Anthropic API limits require organization permissions. For Claude Pro or Max, check /usage in Claude Code.'
+      : 'The active credential does not have the provider quota/billing permission required by this API.'
 
   return {
     model,
@@ -60,7 +99,7 @@ function rejectedRead(model: SelectedModel, error: unknown, input?: NativeQuotaR
     availability: status === undefined ? 'unavailable' : (states[status] ?? 'unavailable'),
     message:
       status === 403
-        ? 'The active credential does not have the provider quota/billing permission required by this API.'
+        ? permission
         : 'The documented provider quota source is unavailable. No credentials or raw provider error details are exposed.',
   }
 }
@@ -106,7 +145,7 @@ export function createNativeQuotaService(
         result = await rest(input)
       } catch (error) {
         // Observed model limits remain useful when a separate billing API rejects access.
-        if (!headers) throw error
+        if (!headers || input.canonical === 'venice') throw error
 
         result = headers
       }
@@ -245,13 +284,28 @@ export function createNativeQuotaService(
 
         if (!result) {
           const capability = providerQuotaCapability(input.canonical)
+          const openAI = input.canonical === 'openai'
+          const codexOAuth = openAI && input.provider.integrationID === 'openai' && input.credential.type === 'oauth'
+          const snapshot = { ...base(model), providerName: input.provider.name, connectionID: input.connectionID }
+
+          if (codexOAuth) {
+            const hostConnection = await codexConnection(host, current)
+
+            if (hostConnection && epoch === generation) snapshot.model = { ...model, hostConnection }
+
+            return {
+              ...snapshot,
+              availability: 'unsupported',
+              message: 'Codex subscription limits are unavailable through the selected OpenCode server.',
+            }
+          }
 
           return {
-            ...base(model),
-            providerName: input.provider.name,
-            connectionID: input.connectionID,
+            ...snapshot,
             availability: capability.sources.length > 0 ? 'waiting' : 'unsupported',
-            message: capability.reason,
+            message: openAI
+              ? 'No OpenAI API rate limits have been reported for this connection yet.'
+              : capability.reason,
           }
         }
 

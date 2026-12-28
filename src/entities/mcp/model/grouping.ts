@@ -4,7 +4,10 @@ import type { McpServerGroups } from '../../../shared/config'
 import type { McpItem as TuiSidebarMcpItem } from './source'
 
 export type GroupedMcpItem = TuiSidebarMcpItem & { bucket: string; assignedGroup?: string }
-const BUCKET_RANK: Record<string, number> = { Favorites: 0, Ungrouped: 2 }
+const ranks = new Map([
+  ['Favorites', 0],
+  ['Ungrouped', 2],
+])
 
 export function mcpGroupToggleAction(items: readonly TuiSidebarMcpItem[]) {
   if (items.some((item) => mcpToggleAction(item.status) === 'connect')) return 'connect'
@@ -20,20 +23,20 @@ export function mcpGroupStatus(items: readonly TuiSidebarMcpItem[], busy = false
   return items.find((item) => item.status !== 'connected' && item.status !== 'disabled')?.status ?? 'disabled'
 }
 
-export function buildMcpGroupedView(
-  items: readonly TuiSidebarMcpItem[],
+export function buildMcpGroupedView<Item extends { name: string }>(
+  items: readonly Item[],
   favorites: ReadonlySet<string>,
   assignments: McpServerGroups,
-): GroupedMcpItem[] {
+) {
   return items
-    .map((item) => ({
-      ...item,
-      assignedGroup: assignments[item.name],
-      bucket: favorites.has(item.name) ? 'Favorites' : (assignments[item.name] ?? 'Ungrouped'),
-    }))
+    .map((item) => {
+      const assignedGroup = Object.hasOwn(assignments, item.name) ? assignments[item.name] : undefined
+
+      return { ...item, assignedGroup, bucket: favorites.has(item.name) ? 'Favorites' : (assignedGroup ?? 'Ungrouped') }
+    })
     .sort((left, right) => {
-      const leftRank = BUCKET_RANK[left.bucket] ?? 1
-      const rightRank = BUCKET_RANK[right.bucket] ?? 1
+      const leftRank = ranks.get(left.bucket) ?? 1
+      const rightRank = ranks.get(right.bucket) ?? 1
 
       return leftRank - rightRank || left.bucket.localeCompare(right.bucket) || left.name.localeCompare(right.name)
     })

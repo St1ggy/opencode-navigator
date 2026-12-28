@@ -1,3 +1,4 @@
+import { copilotMeters } from './copilot-meters'
 import { createCopilotRuntime } from './copilot-runtime'
 
 import type { ProviderQuotaSnapshot } from '../../../entities/provider-limit'
@@ -19,7 +20,7 @@ export function createCopilotQuotaReader(
         ]),
       )
       const selected = catalog.models.find((model) => model.id === input.apiModelID)
-      const premium = quota.quotaSnapshots.premium_interactions
+      const premium = quota.quotaSnapshots?.premium_interactions
       const base = {
         model: input.model,
         providerId: input.model.providerID,
@@ -37,7 +38,11 @@ export function createCopilotQuotaReader(
           message: 'Copilot did not associate the selected model with a premium billing allowance.',
         }
 
-      if (!premium)
+      const meters = copilotMeters(quota, input.model.modelID)
+
+      if (meters?.length) return { ...base, availability: 'ready', windows: meters }
+
+      if (meters || !premium)
         return {
           ...base,
           availability: 'unavailable',
@@ -53,7 +58,11 @@ export function createCopilotQuotaReader(
 
       const reset = premium.resetDate ? Date.parse(premium.resetDate) / 1000 : undefined
 
-      if (!Number.isFinite(premium.remainingPercentage))
+      if (
+        !Number.isFinite(premium.remainingPercentage) ||
+        premium.remainingPercentage < 0 ||
+        premium.remainingPercentage > 100
+      )
         return { ...base, availability: 'unavailable', message: 'Copilot quota percentage is unavailable.' }
 
       return {

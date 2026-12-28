@@ -1,4 +1,5 @@
 import type { ExecuteRun } from './execute-runs'
+import type { RoutingEntry } from './routing'
 
 export type { ExecuteRun } from './execute-runs'
 
@@ -8,17 +9,7 @@ export type CodeModeTarget = {
   directory: string
 }
 
-export type RoutingEntry = {
-  path?: string
-  servers?: Record<string, unknown>
-}
-
-export type RoutingState = {
-  mode: 'code' | 'direct' | 'unknown'
-  explicit: boolean
-  source?: string
-  reason?: string
-}
+export type { RoutingEntry, RoutingState } from './routing'
 
 export type RoutingPreview = {
   connection: object

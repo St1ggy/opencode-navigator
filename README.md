@@ -303,13 +303,13 @@ should contain `plugin.toml`, `init.js`, and `package.json`.
 
 In the global `opencode.json` used by the local Desktop server, keep the regular
 Navigator package for the server and RPC, and add the absolute path to the
-extracted Rune directory. For example, for release 1.3.0:
+extracted Rune directory. For example, for release 1.4.0:
 
 ```jsonc
 {
   "plugins": [
-    { "package": "opencode-navigator@1.3.0" },
-    { "package": "/absolute/path/to/opencode-navigator-rune-1.3.0" }
+    { "package": "opencode-navigator@1.4.0" },
+    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.0" }
   ]
 }
 ```
@@ -321,9 +321,65 @@ entry and use the normal host trust prompt for new files. On a remote OpenCode
 server, install only the regular Navigator package when the panel needs its RPC.
 
 Rune supports Search Everything, read-only Todo and Code Mode activity, MCP
-connection actions, Skills, Subagents, manual Limits, and Float on hosts with
-viewport support. Shared private preferences, configuration previews, account
-linking and Banked Resets remain on the supported TUI and Electron hosts. See
+connection actions, Skills, Subagents, selected-server Limits, and Float on
+hosts with viewport support. **Todo setup** shows which server configuration
+file to edit and lets you copy the setting. Save the change on that server
+and refresh Todo. Rune keeps existing task history visible during setup.
+The routing button beside each configured MCP server previews the change
+between Code Mode and Direct. Copy the setting into the existing definition
+on the selected server, then refresh MCP. This leaves connection switches alone.
+
+**Export session text** saves a temporary `.txt` file after confirmation.
+Move it from the displayed folder to keep it. **Copy transcript** and
+**Copy last response** use the clipboard. These actions include conversation
+text only, excluding tool activity, reasoning and attachments. Use the
+OpenCode session menu for native export options.
+
+Limits loads when Navigator opens or the model
+changes; use Refresh to read again. Layout and MCP presets share the existing
+TUI/Electron preferences through a local Node helper. The layout preset menu
+can also preview, save, or replace a project profile on a server with Navigator's
+profile RPC. Navigator Settings can copy or preview and import portable layout
+and desired MCP settings. In **Layout**, use **Sections** to reorder or hide
+sections for Global or an available Worktree. **Save default** keeps the
+selected scope's layout for future sessions. **Reload** reads shared settings
+again and clears temporary layout overrides. Layout, Behavior, and MCP each
+offer a separate confirmed reset. Restoring Skill confirmations applies to
+all workspaces. With focus on the category bar, use Left, Right, Home, or End
+to switch tabs.
+
+Rune recognizes the same
+`plugin:id` server and directory as Electron for supported plugin-provided
+servers. For servers added by address, Rune can also use an exact remote
+HTTP or HTTPS origin and directory, including bracketed IPv6 addresses
+such as `https://[2001:db8::1]:4096`. Addresses containing credentials, paths
+or query parameters stay temporary. To remember remote MCP connections,
+enable **MCP → Remember MCP states** for that **Worktree**.
+**Skills → Trusted Skills** controls
+confirmation for exact local paths. Remote and MCP Skills still require review.
+Use **Quick Actions → Pinned toolbar** to arrange private shortcuts and
+**Behavior → Toolbar overflow** to choose wrapping or a More menu.
+**About** reopens the guide and changelog and lets you draft a public Bug
+report. Review the title and body before sending through GitHub CLI or
+opening the form in your browser. For multiline or long reports, Rune
+copies the text to your clipboard. Paste it into the GitHub form before
+submitting. **Copy link** puts the GitHub form URL
+on the clipboard. It includes your draft when it fits; treat the link as private.
+**About → Rune archive** checks the latest GitHub Release through your local
+GitHub CLI on request. Review a newer version to open the release page.
+Installation still follows the manual steps above. Without GitHub CLI,
+use **Browse GitHub releases**.
+With matching Navigator server and Rune builds,
+local ChatGPT connections can use the same Codex CLI account binding as
+Electron and TUI. Install Node and sign in to Codex CLI on the Desktop machine.
+If the host supplies no account ID, review **Link Codex account** before
+reading subscription quotas. Remote sessions never use this local account.
+**Banked Resets** shows the status of each reported credit. Expand **Provider
+details** to read the grant description. The expiry bar appears only when the
+provider supplies a usable grant period. For an exhausted eligible window,
+choose **Review credit** and confirm separately to use one credit.
+If the result is uncertain, reopen the pending reset on the same
+account and model to reconcile the original attempt. See
 [the Rune compatibility notes](HOST_API.md#approved-desktop-integration-contract)
 for the exact API gaps.
 
@@ -701,13 +757,19 @@ and undocumented endpoint integrations are not Navigator data sources.
 | Codex app-server | Rate-limit windows, native credit balance and account ID | Available count, optional details and expiry, confirmed manual consumption |
 | MiniMax and NanoGPT | Explicit model-associated subscription windows; separate pay-as-you-go balances | Read-only |
 | GitHub Copilot | Official SDK token-scoped premium allowance, checked against the selected model's billing metadata | Read-only |
+| Chutes | Four-hour and capped monthly subscription usage | Read-only |
+| Venice AI | Key balances in USD, DIEM and bundled credits, selected model limits and remaining request/token counters | Read-only |
+| GLM Coding Plan | Z.ai and Zhipu personal plan usage and reset times | Read-only, regional plan keys |
+| Kimi Code | Plan summary and individual quota windows | Read-only, regional key or OAuth; global endpoint tested with fixtures only |
+| Ollama Cloud | Included and purchased credits, monthly allowance or legacy session and weekly windows | Read-only |
+| Hugging Face | Personal or organization Hub credits shared across products, with billing read permission | Read-only |
 | OpenRouter, DeepSeek, Moonshot, SiliconFlow, Novita, Poe, AIHubMix | Current-account balance or key spending budget, preserving provider-native currency/points and permission requirements | Read-only |
-| OpenAI API, Anthropic, Azure OpenAI, Groq, Cerebras, Fireworks | Native model-response counters or explicitly labelled configured capacities | Read-only |
+| OpenAI API, Anthropic, Azure OpenAI, Groq, Cerebras, Fireworks, Mistral | Native model-response counters or explicitly labelled configured capacities | Read-only |
 | Claude Code (not integrated) | Session-local `rate_limits` statusline payload after a Claude Code response | No documented cross-process consumption API |
 | OpenCode session statistics | Token and cost statistics, not subscription quota | Not applicable |
 | Other providers | Capability guidance until a documented source and model/account mapping are verified | No action without a documented consume API |
 
-OpenCode Console and Go use OpenCode 2.2's **public usage API directly**, without
+OpenCode Console and Go use the selected server's **public usage API directly**, without
 the Navigator server plugin or credential reads. Workspace identity stays separate
 from provider account identity. Shared and per-model budgets retain their native
 scope; free models and unrelated model budgets are excluded. Missing data does

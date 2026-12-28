@@ -89,6 +89,15 @@ test('ordinary account scope survives null model metadata and other quota aliase
   expect(different.windows[0]).toMatchObject({ scope: 'account', limitID: 'codex' })
 })
 
+test('a map-only Codex response retains windows and credits without the legacy snapshot', async () => {
+  const credits = { hasCredits: true, unlimited: false, balance: '3.1200' }
+  const snapshot = await read({ rateLimits: undefined, rateLimitsByLimitId: { codex: { ...ordinary, credits } } })
+
+  expect(snapshot.windows).toMatchObject([{ used: 35, scope: 'account' }])
+  expect(snapshot.balances).toMatchObject([{ amount: '3.1200' }])
+  expect((await read({ rateLimits: null })).availability).toBe('unavailable')
+})
+
 test('quota alias display metadata is not required to match an ordinary account bucket', async () => {
   const snapshot = await read({ rateLimits: { ...ordinary, normalModelSlug: 'different-model' } })
 

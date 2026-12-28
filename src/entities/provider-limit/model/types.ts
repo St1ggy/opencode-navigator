@@ -40,7 +40,7 @@ export type QuotaWindow = {
   id: string
   label: string
   modelID?: string
-  scope?: 'account' | 'model' | 'workspace'
+  scope?: 'account' | 'model' | 'workspace' | 'connection'
   budget?: { scope: 'each' | 'combined'; per: 'set' | 'model'; shared: boolean }
   limited?: boolean
   limitID?: string
@@ -117,6 +117,11 @@ export type ProviderQuotaAdapter = {
 }
 
 function windowScopeMatches(snapshot: ProviderQuotaSnapshot, window: QuotaWindow) {
+  if (window.scope === 'connection')
+    return (
+      typeof snapshot.connectionID === 'string' && Boolean(snapshot.connectionID.trim()) && window.modelID === undefined
+    )
+
   if (window.scope === 'workspace')
     return Boolean(snapshot.workspaceId) && (window.modelID === undefined || window.modelID === snapshot.model.modelID)
 
@@ -145,6 +150,7 @@ export function normalizeProviderQuota(snapshot: ProviderQuotaSnapshot): Provide
       !window.label ||
       (window.scope !== undefined &&
         window.scope !== 'account' &&
+        window.scope !== 'connection' &&
         window.scope !== 'model' &&
         window.scope !== 'workspace') ||
       !windowScopeMatches(snapshot, window) ||

@@ -1,12 +1,16 @@
-export function renderRuneSettings(ui: UiLibrary, version: string, openProject: () => void) {
-  return ui.settingsList({ w: 'full' }, [
-    ui.settingsRow(
-      { id: 'version', title: 'Version', description: 'Experimental Navigator for Rune Desktop' },
-      ui.text(version, { color: 'text-weak' }),
-    ),
-    ui.settingsRow(
-      { id: 'project', title: 'Project', description: 'Documentation, changelog, and issues' },
-      ui.button({ key: 'navigator-project', text: 'Open on GitHub', onPress: openProject }),
-    ),
-  ])
-}
+export { renderRunePresets } from './ui/rune/presets'
+export type { RunePresetKind } from './ui/rune/presets'
+export { renderRunePortableSettings } from './ui/rune/portable-settings'
+export { chooseRuneGroup } from './ui/rune/catalog-groups'
+export { quickActionDraftChange, resolveQuickActionDraft } from './model/quick-action-draft'
+export { renderRuneOrderedListSettings } from './ui/rune/ordered-list-settings'
+export type { RuneOrderedListSettings } from './ui/rune/ordered-list-settings'
+export { renderRuneCodeModePlacement } from './ui/rune/code-mode-placement'
+export { createRuneSettingsPage } from './ui/rune/settings-page'
+export { renderRuneReport } from './ui/rune/report'
+export { renderRuneGuide } from './ui/rune/guide'
+export { BUG_REPORT_BASE, bugReportBrowserTarget } from './model/bug-report-target'
+export { initialBugReport, validBugReport } from './model/bug-report-draft'
+export { createGitHubBugReportTransport } from './model/github-transport'
+export type { BugReportDraft } from './model/bug-report-draft'
+export type { BugReportResult } from './model/bug-report-contracts'

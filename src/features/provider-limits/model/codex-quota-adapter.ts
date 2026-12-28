@@ -24,7 +24,7 @@ type Credit = {
 type RateLimits = {
   accountId: string | null
   ordinaryUsageAllowed: boolean | null
-  rateLimits: CodexLimit
+  rateLimits?: CodexLimit | null
   rateLimitsByLimitId: Record<string, CodexLimit> | null
   rateLimitResetCredits: { availableCount: number; credits: Credit[] | null } | null
 }

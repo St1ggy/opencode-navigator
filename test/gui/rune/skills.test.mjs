@@ -1,15 +1,23 @@
 import { expect, test } from 'bun:test'
 
+import { createRuneSkillTrust } from '../../../src/app/gui-rune/skill-trust'
 import { createRuneSkills } from '../../../src/app/gui-rune/skills'
 
 const signal = () => ({ Connect: (listener) => listener })
 
-function fixture() {
-  const skill = { id: 'catalog:lookup', name: 'lookup', path: 'skill://catalog:lookup/SKILL.md' }
+function fixture(trusted) {
+  const skill = {
+    id: 'catalog:lookup',
+    name: 'lookup',
+    path: trusted ? '/synthetic/SKILL.md' : 'skill://catalog:lookup/SKILL.md',
+  }
   const requests = []
   const session = { id: 'ses_fixture', serverId: 'remote', directory: '/synthetic' }
   let routed = session
   let fresh = skill
+  let location = { directory: session.directory }
+  const events = new Map()
+  let reconnect
   let resource = { status: 'ready', json: { data: [skill] } }
   let changeRoute
   let confirm
@@ -32,7 +40,7 @@ function fixture() {
           return promise
         },
       },
-      Servers: { List: () => [{ key: session.serverId, state: 'ready' }] },
+      Servers: { List: () => [{ key: routed.serverId, state: 'ready' }] },
       Sessions: {
         RoutedChanged: {
           Connect(listener) {
@@ -41,8 +49,12 @@ function fixture() {
         },
       },
       Server: {
-        Connected: signal(),
-        OnEvent: signal,
+        Connected: {
+          Connect: (listener) => {
+            reconnect = listener
+          },
+        },
+        OnEvent: (name) => ({ Connect: (listener) => events.set(name, listener) }),
         EncodeUri: encodeURIComponent,
         IsLive: () => true,
         CanWrite: () => true,
@@ -50,7 +62,7 @@ function fixture() {
         async RequestAsync(method, path, input, options) {
           requests.push({ method, path, input, options })
 
-          return { ok: true, json: { data: [fresh] } }
+          return { ok: true, json: { data: [fresh], location } }
         },
       },
       Toast: {
@@ -60,14 +72,19 @@ function fixture() {
       },
     },
   }
-  const skills = createRuneSkills(context, () => routed)
+  const skills = createRuneSkills(context, () => routed, undefined, trusted)
   const panel = () => skills(routed)
 
   return {
     panel,
     open: () => panel().activate(skill),
+    reconnect: () => reconnect(true),
+    update: (directory) => events.get('skill.updated')({ directory, serverId: routed.serverId }),
+    foreign() {
+      location = { directory: '/other' }
+    },
     resource(status, cached = true) {
-      resource = { status, json: cached ? { data: [skill] } : undefined }
+      resource = { status, json: cached ? { data: [skill], location } : undefined }
     },
     confirm: (decision) => confirm(decision),
     switchServer() {
@@ -82,12 +99,39 @@ function fixture() {
   }
 }
 
-test('Rune keeps the host-cached Skill rows during refresh and disables their actions until ready', async () => {
+test('only exact local Skill paths use current private trust, never MCP or another server', async () => {
+  const local = { serverId: 'local', directory: '/synthetic', id: 's' }
+  const remote = { ...local, serverId: 'remote' }
+  const context = { services: { Servers: { Endpoint: () => ({ sameMachine: true }) } } }
+  const preferences = { read: async () => ({ catalog: { trustedSkills: ['/synthetic/SKILL.md', 'skill://a'] } }) }
+  const { trusted } = createRuneSkillTrust(context, () => local, preferences, {})
+
+  expect(await trusted(local, '/synthetic/SKILL.md')).toBe(true)
+  expect(await trusted(remote, '/synthetic/SKILL.md')).toBe(false)
+  expect(await trusted(local, '/other/SKILL.md')).toBe(false)
+  expect(await trusted(local, 'skill://a')).toBe(false)
+})
+
+test('revoking Skill trust during source validation prevents activation', async () => {
+  let checks = 0
+  const revoked = fixture(async () => ++checks === 1)
+
+  revoked.switchServer()
+  await revoked.open()
+  expect(revoked.requests.map((r) => r.method)).toEqual(['GET'])
+  const trusted = fixture(async () => true)
+
+  trusted.switchServer()
+  await trusted.open()
+  expect(trusted.requests.map((r) => r.method)).toEqual(['GET', 'POST'])
+})
+
+test('Rune keeps verified Skill rows during refresh even when the host drops its cached body', async () => {
   const host = fixture()
   const { skills } = host.panel()
 
   host.resource('loading', false)
-  expect(host.panel()).toMatchObject({ status: 'loading', skills: undefined, writable: false })
+  expect(host.panel()).toMatchObject({ status: 'loading', skills, writable: false })
 
   for (const status of ['loading', 'error']) {
     host.resource(status)
@@ -98,6 +142,44 @@ test('Rune keeps the host-cached Skill rows during refresh and disables their ac
   expect(host.requests).toEqual([])
   host.resource('ready')
   expect(host.panel()).toMatchObject({ status: 'ready', skills, writable: true })
+})
+
+test('Skill snapshots are discarded on reconnect and server changes, even for the same path', () => {
+  const host = fixture()
+
+  expect(host.panel().skills).toHaveLength(1)
+  host.reconnect()
+  host.resource('loading', false)
+  expect(host.panel().skills).toBeUndefined()
+  host.resource('ready')
+  expect(host.panel().skills).toHaveLength(1)
+  host.switchServer()
+  host.resource('error', false)
+  expect(host.panel().skills).toBeUndefined()
+})
+
+test('a foreign directory cannot supply Skill rows or validate a pending activation', async () => {
+  const host = fixture()
+  const activation = host.open()
+
+  host.foreign()
+  host.confirm(true)
+  await activation
+  expect(host.requests.map(({ method }) => method)).toEqual(['GET'])
+  host.resource('ready')
+  expect(host.panel()).toMatchObject({ status: 'error', writable: false, skills: undefined })
+})
+
+test('only an update to the selected Skill catalog invalidates an open review', async () => {
+  for (const directory of ['/synthetic', '/other']) {
+    const host = fixture()
+    const activation = host.open()
+
+    host.update(directory)
+    host.confirm(true)
+    await activation
+    expect(host.requests.map(({ method }) => method)).toEqual(directory === '/other' ? ['GET', 'POST'] : [])
+  }
 })
 
 test('Rune rechecks confirmation and submits a Skill only to the routed server and session', async () => {

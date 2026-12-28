@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js'
 
-import { type DesiredMcpStates, type McpPresets } from '../../../shared/config'
+import { type DesiredMcpStates } from '../../../shared/config'
 import { mcpPresetPreview } from '../../../shared/lib/preset-preview'
 import { createRequestState, isAbortError, retryBackgroundRefresh } from '../../../shared/lib/request-state'
 
@@ -48,24 +48,7 @@ function bulkDescription(operation: McpBulkOperation, action: McpAction) {
   return `${action} all MCP servers`
 }
 
-export function matchingMcpPreset(items: readonly TuiSidebarMcpItem[], presets: McpPresets) {
-  if (items.length === 0) return
-
-  return Object.keys(presets)
-    .sort((left, right) => left.localeCompare(right))
-    .find((name) => {
-      const states = presets[name]
-
-      return (
-        Object.keys(states).length === items.length &&
-        items.every(
-          (item) =>
-            (item.status === 'connected' && states[item.name] === 'enabled') ||
-            (item.status === 'disabled' && states[item.name] === 'disabled'),
-        )
-      )
-    })
-}
+export { matchingMcpPreset } from './matching-preset'
 
 export function createMcpModel(
   options: {

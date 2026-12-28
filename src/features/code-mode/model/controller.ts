@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js'
 
+import { activeExecuteRun } from './execute-runs'
 import { patchRouting, routingState } from './routing'
 
 import type { Lifecycle } from '../../../shared/lib/lifecycle'
@@ -21,7 +22,7 @@ export function createCodeModeController(source: CodeModeSource, target: CodeMod
 
     return valid() && source.supported ? source.runs() : []
   })
-  const active = createMemo(() => runs().filter((run) => run.status === 'running' || run.status === 'streaming'))
+  const active = createMemo(() => runs().filter(activeExecuteRun))
   let clock: ReturnType<typeof setInterval> | undefined
   const stopClock = () => {
     clearInterval(clock)
@@ -100,7 +101,7 @@ export function createCodeModeController(source: CodeModeSource, target: CodeMod
     toggleAll: () => setShowAll(!showAll()),
     runs,
     active,
-    recent: createMemo(() => runs().filter((run) => run.status === 'completed' || run.status === 'error')),
+    recent: createMemo(() => runs().filter((run) => !activeExecuteRun(run))),
     busy,
     error,
     refresh,

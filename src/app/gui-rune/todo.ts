@@ -2,7 +2,7 @@ import { sameRuneSession } from './route'
 import { readRuneTodoSnapshot } from './todo-snapshot'
 
 import type { SidebarTodo, TodoViewMode } from '../../entities/todo/snapshot'
-import type { RuneTodoPanel } from '../../pages/navigator/rune'
+import type { RuneTodoPanel, RuneTodoState } from '../../pages/navigator/rune'
 import type { RuneMessageSource } from './message-source'
 
 const pagesPerSearch = 2
@@ -15,16 +15,19 @@ export function createRuneTodo(
 ) {
   const { Dialog, Server, Sessions, Toast } = context.services
   const changed = context.CreateSignal()
+  const editor = context.CreateEditor()
   let target = routed()
   let epoch = 0
   let pages = pagesPerSearch
   let mode: TodoViewMode = 'all'
+  let cached: { historyEpoch: number; todos: readonly SidebarTodo[] } | undefined
   let archive: readonly SidebarTodo[] = []
   let readingArchive = false
   let disposed = false
 
   function leave() {
     epoch++
+    cached = undefined
     archive = []
     readingArchive = false
 
@@ -39,6 +42,7 @@ export function createRuneTodo(
     target = next
     pages = pagesPerSearch
     mode = 'all'
+    editor.SetText('')
     leave()
   })
 
@@ -65,15 +69,31 @@ export function createRuneTodo(
       ]),
   })
 
+  function readState(snapshot: ReturnType<RuneMessageSource['snapshot']>): RuneTodoState {
+    if (!snapshot) return { status: 'unavailable' }
+
+    const state = readRuneTodoSnapshot(snapshot.read, snapshot.path, pages)
+
+    if (state.status === 'ready') {
+      cached = { historyEpoch: snapshot.historyEpoch, todos: state.todos }
+
+      return state
+    }
+
+    // Keep only a complete projection from this route and revert boundary.
+    return cached?.historyEpoch === snapshot.historyEpoch ? { ...state, todos: cached.todos } : state
+  }
+
   return function todoPanel(session: Session): RuneTodoPanel {
     const currentEpoch = epoch
     const current = () => !disposed && epoch === currentEpoch && sameRuneSession(session, routed())
-    const snapshot = messages.snapshot(session)
+    const snapshot = current() ? messages.snapshot(session) : undefined
     const options = { server: session.serverId }
 
     return {
-      state: snapshot ? readRuneTodoSnapshot(snapshot.read, snapshot.path, pages) : { status: 'unavailable' },
+      state: readState(snapshot),
       mode,
+      editor,
       setMode: (next) => {
         if (!current()) return
 
