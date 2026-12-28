@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.4.0] - 2026-12-28
+
+- Customize the Rune sidebar with seven Settings tabs, pinned shortcuts, bookmarks, groups and scoped layouts. A local Node.js helper shares private preferences with Navigator in the terminal and Electron.
+- Preview and apply linked layout and MCP presets, save project profiles, and manage connections on the selected server. Remote MCP persistence requires an explicit Worktree opt-in.
+- Search Skills, Subagents, MCP servers and Quick Actions without losing each tab's position. Inspect Code Mode inputs, responses and errors inside MCP or in a separate section.
+- Keep Todo filters, status icons and task history stable during refresh. Startup placeholders follow the initial controls; individual task rows appear when their history loads.
+- View Codex limits, credits and Banked Resets in Rune with account confirmation. Expand provider coverage and correct quota units and missing spending data.
+- In Rune, Todo setup and MCP routing preview the selected configuration and copy the setting for manual editing. Transcript export uses a temporary text file. Archive updates still require manual installation.
+
 ## [1.3.0] - 2026-12-23
 
 - Restore Navigator on OpenCode Desktop 2.6 and later with a separate experimental Rune sidebar. Open Navigator from a session to see MCP, Skills, Todo, Subagents, Code Mode activity, and supported provider limits. The regular package retains both TUI integrations and the Electron Desktop sidebar.
