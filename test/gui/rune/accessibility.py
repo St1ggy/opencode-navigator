@@ -217,7 +217,33 @@ def verify_sidebar_layout(client, lines):
         assert_absent(client, lines, {"key": f"navigator-section-{section}-body"})
         toggle_section(client, lines, section)
     find(client, lines, {"key": "mcp-code-mode"})
+    verify_action_alignment(client, lines)
+    verify_mcp_alignment(client, lines)
     print("Packaged Rune Desktop verified default section order and disclosure.", flush=True)
+
+
+def verify_mcp_alignment(client, lines):
+    server = "synthetic-local-only-mcp"
+    bookmark, title, switch = same_frame_rects(client, lines, [
+        {"key": f"bookmark-{server}"},
+        {"text": server, "nth": 0},
+        {"key": f"connection-{server}"},
+    ])
+    delta = bookmark[1] + bookmark[3] / 2 - title[1] - title[3] / 2
+    assert abs(delta) <= 1, (delta, bookmark, title, switch)
+    assert bookmark[0] + bookmark[2] <= title[0] < switch[0]
+    print("MCP bookmark offset from server name:", delta, flush=True)
+
+
+def verify_action_alignment(client, lines):
+    bookmark, run, title = same_frame_rects(client, lines, [
+        {"key": "bookmark-session.new"},
+        {"role": "button", "label": "Run New session"},
+        {"text": "New session", "nth": 0},
+    ])
+    centers = [y + height / 2 for _, y, _, height in (bookmark, run, title)]
+    assert max(centers) - min(centers) <= 1, (bookmark, run, title)
+    print("Aligned Quick Action bookmark, Run and title:", centers, flush=True)
 
 
 def verify_skill_density(client, lines):
@@ -584,6 +610,8 @@ def verify_search_bookmarks(client, lines):
     action = {"key": "search-bookmark-session.new"}
     exercise(action, "New session", "favoriteQuickActions", "session.new")
     click(client, lines, close)
+    wait_absent(client, lines, query)
+    verify_action_alignment(client, lines)
     print("Packaged Rune Desktop verified group search and bookmarking MCP, Skills and Actions without leaving Search Everything.", flush=True)
 
 
@@ -593,6 +621,7 @@ def verify_sidebar_groups(client, lines):
     group = "Synthetic bookmarked group"
     sidebar_bookmark = {"key": f"bookmark-{local}", "label": f"Remove bookmark for {local}"}
     find(client, lines, {"key": "mcp-group-Favorites"})
+    verify_mcp_alignment(client, lines)
     assert synthetic_preferences()["user"]["favoriteMcpServers"] == [local]
     click(client, lines, sidebar_bookmark)
     find(client, lines, {"key": f"mcp-group-{group}"})

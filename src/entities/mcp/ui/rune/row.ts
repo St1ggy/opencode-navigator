@@ -69,12 +69,20 @@ export function renderRuneMcpRow(
         })
       : null
 
-  return ui.settingsRow(
-    { id: `${prefix}${name}`, title: name, description: routing ? `${label} · ${routing}` : label },
-    ui.row({ align: 'center', gap: 6 }, [
-      panel.reviewRouting ? ui.row({ w: 30, justify: 'center' }, [review]) : null,
-      ui.row({ w: 30, justify: 'center' }, [info]),
-      ui.row({ w: 40, h: 24, align: 'center', justify: 'center' }, [connection]),
+  const description = routing ? `${label} · ${routing}` : label
+  const controls = ui.row({ align: 'center', gap: 6, shrink: false }, [
+    panel.reviewRouting ? ui.row({ w: 30, justify: 'center' }, [review]) : null,
+    ui.row({ w: 30, justify: 'center' }, [info]),
+    ui.row({ w: 40, h: 24, align: 'center', justify: 'center' }, [connection]),
+  ])
+
+  if (prefix) return ui.settingsRow({ id: `${prefix}${name}`, title: name, description }, controls)
+
+  return ui.row({ w: 'full', gap: 6, align: 'center' }, [
+    ui.col({ grow: 1, shrink: true, minW: 0, py: 4, gap: 2 }, [
+      ui.text(name, { wrap: true }),
+      ui.text(description, { wrap: true, color: 'text-weak', size: 12 }),
     ]),
-  )
+    controls,
+  ])
 }

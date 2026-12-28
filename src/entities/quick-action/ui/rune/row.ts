@@ -11,5 +11,11 @@ export function renderRuneQuickAction(ui: UiLibrary, action: RuneQuickAction, pr
     onPress: action.run,
   })
 
-  return ui.settingsRow({ id: `${prefix}${action.id}`, title: action.label, description: action.disabled }, control)
+  if (prefix || action.disabled)
+    return ui.settingsRow({ id: `${prefix}${action.id}`, title: action.label, description: action.disabled }, control)
+
+  return ui.row({ w: 'full', gap: 8, align: 'center' }, [
+    ui.text(action.label, { grow: 1, minW: 0, shrink: true }),
+    control,
+  ])
 }

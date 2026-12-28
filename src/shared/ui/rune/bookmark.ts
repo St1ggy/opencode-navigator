@@ -19,13 +19,13 @@ export function renderRuneBookmark(ui: UiLibrary, key: string, title: string, co
 
 export function renderRuneBookmarkedRow(
   ui: UiLibrary,
-  row: { key: string; title: string; bookmark?: RuneBookmarkControl },
+  row: { key: string; title: string; bookmark?: RuneBookmarkControl; align?: 'start' | 'center' },
   content: UiNode,
 ) {
   const { key, title, bookmark } = row
   const button = renderRuneBookmark(ui, `bookmark-${key}`, title, bookmark)
 
-  return ui.row({ key, w: 'full', gap: 4, align: 'start', hoverGroup: true }, [
+  return ui.row({ key, w: 'full', gap: 4, align: row.align ?? 'start', hoverGroup: true }, [
     ui.row({ w: 24, h: 24, shrink: false, revealOnHover: bookmark?.active === false }, [button]),
     ui.col({ grow: 1, minW: 0 }, [content]),
   ])
