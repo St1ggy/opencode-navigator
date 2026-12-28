@@ -30,7 +30,7 @@
 - Rune Desktop must reach full behavior and layout parity with Navigator's Electron Desktop integration. Use the last verified Electron implementation as the acceptance baseline for supported actions, layout, private state and scopes, keyboard navigation, dialogs, guards, account quotas, updates, and persistence. Audit and verify each capability on packaged Rune; record remaining host API gaps explicitly and keep both TUI lines and Electron supported. Do not equate copied presentation, a new isolated settings store, or an available native menu with a verified parity result.
 - Prioritize MCP presets, layout presets and linked workspace profiles, Search Everything, and each searchable sidebar section for Rune parity. Preserve existing named presets and their scope, management actions, explicit previews and Apply/Cancel behavior, live connection readback and retry, and the complete searchable catalogs with each tab's selection and scroll state. Keep the remaining Electron parity work open until each equivalent scenario is verified.
 - After the isolated feasibility test passed, the user authorized a local implementation of a Rune preferences helper using `process` and the established Electron/TUI store and lock. Keep helper operations narrow and local, use synthetic preferences for verification, and preserve explicit previews, scope, and guards. This does not authorize installing a helper, accessing the user's private preferences, or publishing.
-- On December 28 the user authorized Navigator 1.4.0 with the disclosed remaining Rune gaps. Keep the source PR, seven required CI checks, Prepare Release screenshot PR, final-main CI, and verified GitHub/npm publication gates, including the separate Rune archive. Keep verified capabilities and remaining parity gaps explicit. This release request does not authorize changing active local installations.
+- On December 28 the user authorized Navigator 1.4.0 with the disclosed remaining Rune gaps. Keep the source PR, seven required CI checks, Prepare Release screenshot PR, final-main CI, and verified GitHub/npm publication gates, including the separate Rune archive. Keep verified capabilities and remaining parity gaps explicit. After publication the user authorized updating active local Navigator sources to verified 1.4.0. Preserve host versions, source methods, previous archives, symlinks, themes and unrelated settings.
 
 - A full migration to the latest official FSD specification is required. Verify the current specification before planning the migration; the documentation checked on 2026-09-20 describes FSD v2.1 and its pages-first approach.
 - Use layers, domain slices, purpose-based segments, and explicit public APIs. Respect the direction of dependencies between layers and the isolation of slices.
@@ -90,6 +90,8 @@
 
 ## Interaction and presentation
 
+- Give Rune Todo rows a subtle theme-aware tint and matching icon by status. Retain accessible labels and muted, struck-through finished tasks.
+- Keep Rune Quick Actions compact and vertically center both saved and hover bookmarks with single-line labels and Run controls. Align MCP bookmarks with the first line of the server name, keep status below it and avoid excess vertical padding.
 - Prioritize closing Rune startup skeleton and Todo gaps next. Verify actual control geometry, empty history, retries and revert boundaries without inventing task rows or expanding file permissions.
 - Complete Rune Settings and sidebar parity against Electron, verifying all seven categories, narrow and wide layouts, drafts, keyboard and scroll behavior, scoped defaults and startup/error recovery in packaged Rune. Track direct configuration writes, native export, archive installation and unmeasured startup geometry separately.
 
@@ -305,6 +307,7 @@
 
 ## Package identity and releases
 
+- On December 28 the user authorized releasing 1.4.1 with Rune bookmark alignment, compact rows and Todo status tints through the existing source PR, seven checks, screenshot workflow, final CI and verified GitHub/npm publication with the Rune archive. Preserve installed versions and the original index.
 - On 2026-11-20, the user authorized the OpenCode compatibility work as the next minor release, `1.1.0` from published `1.0.0`. Preserve all seven required checks and use the existing autonomous Release workflow. Exclude the unfinished local updater and leave installed clients unchanged.
 
 - On 2026-11-18, the user authorized splitting the verified Navigator Settings-scroll correction and Desktop startup skeletons into thematic commits, pushing and publishing the next patch release through the existing source/screenshot/final-CI gates. Include bounded read-only registry propagation handling so the prior post-publication 404 does not require a manual retry; do not relax signature/provenance checks or republish an existing version. The user explicitly wants to test the Settings updater themselves: leave local Navigator/OpenCode sources, installed snapshots, version-history/upgrade-note state, themes and unrelated configuration untouched during and after publication.
