@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.1] - 2026-12-28
+
+- Align Rune bookmarks with Quick Action labels and MCP server names. Reduce excess spacing while keeping connection status below the server name.
+- Give Rune Todo rows a subtle background and matching icon for each task status. Colors follow the active theme, and completed and cancelled tasks stay crossed out.
+
 ## [1.4.0] - 2026-12-28
 
 - Customize the Rune sidebar with seven Settings tabs, pinned shortcuts, bookmarks, groups and scoped layouts. A local Node.js helper shares private preferences with Navigator in the terminal and Electron.

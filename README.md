@@ -303,13 +303,13 @@ should contain `plugin.toml`, `init.js`, and `package.json`.
 
 In the global `opencode.json` used by the local Desktop server, keep the regular
 Navigator package for the server and RPC, and add the absolute path to the
-extracted Rune directory. For example, for release 1.4.0:
+extracted Rune directory. For example, for release 1.4.1:
 
 ```jsonc
 {
   "plugins": [
-    { "package": "opencode-navigator@1.4.0" },
-    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.0" }
+    { "package": "opencode-navigator@1.4.1" },
+    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.1" }
   ]
 }
 ```

@@ -30,7 +30,7 @@ export function renderQuickActionsSection(
         rows.push(
           renderRuneBookmarkedRow(
             ui,
-            { key: action.id, title: action.label, bookmark },
+            { key: action.id, title: action.label, bookmark, align: 'center' },
             renderRuneQuickAction(ui, action),
           ),
         )
