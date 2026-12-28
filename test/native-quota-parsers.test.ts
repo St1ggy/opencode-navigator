@@ -72,11 +72,25 @@ test('native response headers retain model association and provider-specific win
   const capacity = nativeHeaderWindows(
     'fireworks-ai',
     model.modelID,
-    new Headers({ 'x-ratelimit-limit-tokens-generated': '300' }),
+    new Headers({
+      'x-ratelimit-limit-tokens-prompt': '900',
+      'x-ratelimit-limit-tokens-uncached-prompt': '500',
+      'x-ratelimit-limit-tokens-cache-adjusted-prompt': '450',
+      'x-ratelimit-limit-tokens-generated': '300',
+    }),
   )
 
-  expect(capacity[0]).toMatchObject({ kind: 'configured_limit', total: 300, unit: 'tokens/s' })
-  expect(capacity[0].used).toBeUndefined()
+  expect(capacity.map(({ label, total }) => [label, total])).toEqual([
+    ['Total prompt throughput', 900],
+    ['Uncached prompt throughput', 500],
+    ['Cache-adjusted prompt throughput', 450],
+    ['Output throughput', 300],
+  ])
+  for (const window of capacity) {
+    expect(window).toMatchObject({ kind: 'configured_limit', unit: 'tokens/min' })
+    expect(window.used).toBeUndefined()
+    expect(window.remaining).toBeUndefined()
+  }
   expect(() => normalizeProviderQuota({ ...balanceSnapshot(model, 'Synthetic', []), windows: capacity })).not.toThrow()
 })
 

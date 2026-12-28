@@ -219,7 +219,13 @@ async function main() {
       skills: [skillDirectory],
       policies: [
         { action: 'provider.use', resource: '*', effect: 'deny' },
-        ...(quotaFixture ? [{ action: 'provider.use', resource: 'synthetic-codex', effect: 'allow' }] : []),
+        ...(quotaFixture
+          ? ['synthetic-codex', 'synthetic-console', 'opencode-go'].map((resource) => ({
+              action: 'provider.use',
+              resource,
+              effect: 'allow',
+            }))
+          : []),
       ],
     }),
   )

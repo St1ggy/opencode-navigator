@@ -1,5 +1,6 @@
 import { normalizeProviderQuota } from '../../../entities/provider-limit/model'
 import { NavigatorQuotaRpc } from '../../../entities/provider-limit/server'
+import { desktopUsage, desktopUsageFailure } from '../../desktop-usage'
 
 import type { ProviderQuotaAdapter, ProviderQuotaSnapshot } from '../../../entities/provider-limit/model'
 import type { GuiSessionScope, createSelectedSessionAccess } from './selected-session'
@@ -14,6 +15,48 @@ export function createGuiNativeQuotaAdapter(
     supports: (model) => model.hostConnection?.status !== 'loading',
     async read(model, signal, force) {
       const request = access.read(scope)
+      const catalog = request.data.location
+      const provider = () => catalog?.provider?.list(request.location)?.find((item) => item.id === model.providerID)
+      const selected = provider()
+
+      if (selected?.integrationID === 'opencode') {
+        const usage = request.client.experimental?.usage
+
+        if (typeof usage?.limits !== 'function') return desktopUsageFailure(model, selected.name, 404)
+
+        try {
+          const response = await usage.limits({ location: request.location }, { signal })
+          const costs = catalog.model
+            ?.list(request.location)
+            ?.find((item) => item.providerID === model.providerID && item.id === model.modelID)?.cost
+
+          signal.throwIfAborted()
+
+          if (!request.current() || provider()?.integrationID !== 'opencode')
+            throw new DOMException('Workspace changed', 'AbortError')
+
+          return desktopUsage(
+            model,
+            selected.name,
+            request.location.directory,
+            response,
+            Boolean(costs?.length && costs.every((cost) => cost.input === 0)),
+          )
+        } catch (error) {
+          signal.throwIfAborted()
+
+          if (!request.current() || (error instanceof DOMException && error.name === 'AbortError')) throw error
+
+          const failure = error as { status?: number; response?: { status?: number }; _tag?: string }
+          let status = failure?.status ?? failure?.response?.status
+
+          if (failure?._tag === 'UnauthorizedError') status = 401
+          else if (failure?._tag === 'ForbiddenError') status = 403
+
+          return desktopUsageFailure(model, selected.name, status)
+        }
+      }
+
       const base = {
         model,
         providerId: model.providerID,

@@ -72,6 +72,8 @@ module.exports.default = Plugin.define({
               ['Float Navigator', 'opencode-navigator.todo-server.float'],
               ['Close synthetic fixture tabs', 'navigator-desktop-fixture.home'],
               ['Select synthetic quota model', 'navigator-desktop-fixture.quota'],
+              ['Select synthetic Console model', 'navigator-desktop-fixture.console'],
+              ['Select synthetic Go model', 'navigator-desktop-fixture.go'],
             ].map(([label, id]) => ({
               label,
               onSelect: () => {
@@ -81,6 +83,20 @@ module.exports.default = Plugin.define({
           }),
       })
 
+    for (const [id, label, providerID] of [
+      ['console', 'Console', 'synthetic-console'],
+      ['go', 'Go', 'opencode-go'],
+    ])
+      context.add(Command, {
+        id,
+        title: `Select synthetic ${label} model`,
+        run() {
+          if (!context.options.quotaFixture) throw new Error('Synthetic quota mode is not enabled')
+
+          if (!context.screen.current()?.composer.setModel({ providerID, modelID: 'synthetic-model' }))
+            throw new Error(`Synthetic ${label} selection failed`)
+        },
+      })
     context.add(Command, {
       id: 'quota',
       title: 'Select synthetic quota model',

@@ -1,6 +1,6 @@
-import { resetCreditLifetime } from '../../../entities/provider-limit/model'
+import { resetCreditLifetime } from '../../../entities/provider-limit/quota'
 
-import type { BankedResetCredit } from '../../../entities/provider-limit/model'
+import type { BankedResetCredit } from '../../../entities/provider-limit/quota'
 
 export function resetCreditView(credit: BankedResetCredit, now: number) {
   const expired = resetCreditLifetime(credit, now).expired

@@ -23,6 +23,20 @@ test('native workspace budgets keep USD, individual/shared semantics and precise
   expect(() => normalizeProviderQuota({ ...snapshot, workspaceId: undefined })).toThrow('does not match')
 })
 
+test('per-model Console budgets require explicit spending for this provider and model', () => {
+  const [shared, individual] = hostUsage.budgets
+  const entry = { providerID: model.providerID, modelID: model.modelID }
+  const missing = { ...individual, models: [entry] }
+  const foreign = { ...individual, coverage: 'all' as const, models: [individual.models[1]] }
+  const result = projectWorkspaceUsage({ ...hostUsage, budgets: [shared, missing, foreign] }, model, provider)
+
+  expect(result.windows.map((window) => window.remaining)).toEqual([70])
+  expect(result.message).toContain('Model spending')
+  const zero = { ...individual, models: [{ ...entry, spent: 0 }] }
+
+  expect(projectWorkspaceUsage({ ...hostUsage, budgets: [zero] }, model, provider).windows[0].remaining).toBe(20)
+})
+
 test('Go meters are used percent, not token counts or invented window durations', () => {
   const snapshot = normalizeProviderQuota(
     projectWorkspaceUsage(hostUsage, { ...model, providerID: 'opencode-go' }, { ...provider, id: 'opencode-go' }),

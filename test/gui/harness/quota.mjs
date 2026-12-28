@@ -2,6 +2,64 @@ import { readFile, unlink, writeFile } from 'node:fs/promises'
 // oxlint-disable-next-line import-x-js/extensions
 import { assertNoConfigurationError, captureGui } from './capture.mjs'
 
+async function consoleUsage(page, panel, command) {
+  const endpoint = /\/api\/experimental\/usage\/limits(?:\?|$)/u
+  const limits = panel.getByRole('region', { name: 'Limits', exact: true })
+  const refresh = limits.getByRole('button', { name: 'Refresh', exact: true })
+  const budget = limits.getByText('63 USD left', { exact: true })
+
+  await page.route(endpoint, async (route) => {
+    const url = new URL(route.request().url())
+    const directory = url.searchParams.get('location[directory]')
+
+    if (!directory) throw new Error(`Missing workspace directory in ${[...url.searchParams.keys()].join(', ')}`)
+
+    const resetsAt = Date.now() + 3_600_000
+    const meter = (percent) => ({ percent, limited: false, resetsAt })
+    const allowance = {
+      id: 'synthetic-budget',
+      limit: 100,
+      spent: 37,
+      scope: 'combined',
+      per: 'set',
+      coverage: 'all',
+      shared: true,
+      models: [],
+      vendors: [],
+      picked: false,
+      resetsAt,
+    }
+
+    await route.fulfill({
+      json: {
+        location: { directory },
+        data: {
+          workspace: { id: 'fixture', usageURL: 'https://fixture.invalid/usage' },
+          go: { rolling: meter(27), weekly: meter(39), monthly: meter(52) },
+          budgets: [allowance],
+        },
+      },
+    })
+  })
+  try {
+    await refresh.click({ timeout: 5000 })
+    await budget.waitFor({ timeout: 8000 })
+    await command('Select synthetic Go model')
+    for (const value of ['73%', '61%', '48%'])
+      await limits
+        .locator('[data-navigator-quota-label="quota"]')
+        .getByText(value, { exact: true })
+        .waitFor({ timeout: 8000 })
+
+    if (await budget.isVisible()) throw new Error('Console budget leaked into Go')
+  } finally {
+    await page.unroute(endpoint)
+  }
+  await refresh.click()
+  await limits.getByText('Sign in to OpenCode Console to view workspace limits.', { exact: true }).waitFor()
+  console.log('Packaged Desktop verified a synthetic Console budget, three Go windows and sign-out.')
+}
+
 export async function quotaInteractions(page, panel, command, preferencesPath) {
   const consumes = async () => {
     const source = await readFile('/tmp/navigator-synthetic-codex-methods.jsonl', 'utf8').catch(() => '')
@@ -14,6 +72,12 @@ export async function quotaInteractions(page, panel, command, preferencesPath) {
       .filter((entry) => entry.method === 'account/rateLimitResetCredit/consume')
   }
 
+  await command('Select synthetic Console model')
+  await panel
+    .getByText('Sign in to OpenCode Console to view workspace limits.', { exact: true })
+    .waitFor({ timeout: 15_000 })
+  console.log('Packaged Desktop verified signed-out native Console limits.')
+  await consoleUsage(page, panel, command)
   await command('Select synthetic quota model')
   const link = panel.getByRole('button', { name: 'Link Codex account', exact: true })
 

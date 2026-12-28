@@ -25,7 +25,7 @@ function request(canonical: string, respond: (url: URL) => object | Response) {
     canonical,
     model: { providerID: canonical, modelID: 'selected-model', sessionID: 'session' },
     apiModelID: 'native-model',
-    provider: { id: canonical, name: 'Synthetic provider' },
+    provider: { id: canonical, integrationID: canonical, name: 'Synthetic provider' },
     connectionID: 'credential:synthetic',
     credential: { type: 'key', key: 'synthetic-token' },
     token: 'synthetic-token',
@@ -35,6 +35,192 @@ function request(canonical: string, respond: (url: URL) => object | Response) {
 
   return { input, calls }
 }
+
+test('Ollama Cloud separates purchased credits and uses exact included period boundaries', async () => {
+  const period = { from: '2026-10-15T09:30:00Z', until: '2026-11-15T09:30:00Z' }
+  const h = request('ollama-cloud', () => ({
+    included: { balance_usd: 72.5, allowance_usd: 100, period },
+    purchased: { balance_usd: 0 },
+  }))
+  const value = normalizeProviderQuota((await readNativeRest(h.input))!)
+
+  expect(h.calls[0].url.href).toBe('https://ollama.com/api/balance')
+  expect(h.calls[0].headers.get('authorization')).toBe('Bearer synthetic-token')
+  expect(value.balances).toMatchObject([
+    { amount: '72.5', unit: 'USD' },
+    { amount: '0', unit: 'USD' },
+  ])
+  expect(value.windows).toMatchObject([
+    {
+      scope: 'connection',
+      total: 100,
+      remaining: 72.5,
+      durationMinutes: 44_640,
+      resetsAt: Date.parse(period.until) / 1000,
+    },
+  ])
+})
+
+test('legacy Ollama Cloud windows preserve zero and omit invalid readings', async () => {
+  const h = request('ollama-cloud', () => ({
+    included: { session: { remaining_percent: 0, resets_at: 'bad' }, weekly: { remaining_percent: 40 } },
+  }))
+  const value = normalizeProviderQuota((await readNativeRest(h.input))!)
+
+  expect(value.windows).toMatchObject([
+    { remaining: 0, unit: '%' },
+    { remaining: 40, unit: '%' },
+  ])
+  expect(value.windows[0].resetsAt).toBeUndefined()
+  expect(value.windows[0].durationMinutes).toBeUndefined()
+  const empty = request('ollama-cloud', () => ({
+    included: { session: { remaining_percent: 101 }, weekly: { remaining_percent: null } },
+  }))
+
+  expect(await readNativeRest(empty.input)).toMatchObject({ availability: 'unavailable', windows: [] })
+})
+
+test('Kimi Code reads the summary and nested limits without assuming a weekly allowance', async () => {
+  const h = request('kimi-for-coding', () => ({
+    usage: { limit: '100', used: '0' },
+    limits: [
+      {
+        window: { duration: 300, timeUnit: 'TIME_UNIT_MINUTE' },
+        detail: { limit: 20, remaining: 5, resetTime: '2026-12-24T08:00:00Z' },
+      },
+      { limit: 0, used: 0 },
+      { limit: 10 },
+      { limit: 5, remaining: 6 },
+      { limit: 5, used: 2, remaining: 4 },
+    ],
+  }))
+  const value = normalizeProviderQuota((await readNativeRest(h.input))!)
+
+  expect(h.calls[0].url.href).toBe('https://api.kimi.com/coding/v1/usages')
+  expect(h.calls[0].headers.get('authorization')).toBe('Bearer synthetic-token')
+  expect(value.windows).toMatchObject([
+    { remaining: 100, scope: 'connection' },
+    { remaining: 25, durationMinutes: 300, resetsAt: Date.parse('2026-12-24T08:00:00Z') / 1000 },
+  ])
+  expect(value.windows[0].durationMinutes).toBeUndefined()
+})
+
+test.each([
+  ['zai-coding-plan', 'api.z.ai'],
+  ['zhipuai-coding-plan', 'open.bigmodel.cn'],
+])('GLM %s uses only its own region', async (id, host) => {
+  const h = request(id, () => ({
+    success: true,
+    code: 200,
+    data: {
+      limits: [
+        { type: 'TOKENS_LIMIT', unit: 3, number: 5, percentage: 35, nextResetTime: 1_800_000_000_000 },
+        { type: 'TOKENS_LIMIT', unit: 6, number: 1, percentage: 100 },
+        { type: 'TIME_LIMIT', percentage: 4 },
+        { type: 'TOKENS_LIMIT', percentage: 101 },
+      ],
+    },
+  }))
+
+  h.input.canonical = 'zai'
+  const value = normalizeProviderQuota((await readNativeRest(h.input))!)
+
+  expect(h.calls[0].url.href).toBe(`https://${host}/api/monitor/usage/quota/limit`)
+  expect(h.calls[0].headers.get('authorization')).toBe('synthetic-token')
+  expect(value.windows).toMatchObject([
+    { remaining: 65, scope: 'connection', durationMinutes: 300, resetsAt: 1_800_000_000 },
+    { remaining: 0, durationMinutes: 10_080 },
+  ])
+  h.input.provider.settings = { baseURL: host === 'api.z.ai' ? 'https://open.bigmodel.cn' : 'https://api.z.ai' }
+  expect(await readNativeRest(h.input)).toBeUndefined()
+  expect(h.calls).toHaveLength(1)
+})
+
+test('Venice separates key balances from exact native model capacities', async () => {
+  const entry = {
+    apiModelId: 'native-model',
+    rateLimits: [
+      { type: 'RPM', amount: 5 },
+      { type: 'TPM', amount: 0 },
+      { type: 'RPD', amount: 120 },
+      { type: 'unknown', amount: 50 },
+    ],
+  }
+  const h = request('venice', () => ({
+    data: {
+      balances: { USD: '2.3000', DIEM: 0, BUNDLED_CREDITS: 4 },
+      rateLimits: [{ apiModelId: 'selected-model', rateLimits: [{ type: 'RPM', amount: 999 }] }, entry],
+    },
+  }))
+  const result = normalizeProviderQuota((await readNativeRest(h.input))!)
+
+  expect(h.calls[0].url.href).toBe('https://api.venice.ai/api/v1/api_keys/rate_limits')
+  expect(h.calls[0].headers.get('authorization')).toBe('Bearer synthetic-token')
+  expect(h.calls[0].redirect).toBe('error')
+  expect(result.balances).toMatchObject([
+    { scope: 'key', unit: 'USD', amount: '2.3000' },
+    { scope: 'key', unit: 'DIEM', amount: '0' },
+    { scope: 'key', unit: 'BUNDLED_CREDITS', amount: '4' },
+  ])
+  expect(result.windows).toMatchObject([
+    { modelID: 'selected-model', total: 5, unit: 'requests/min' },
+    { total: 0, unit: 'tokens/min' },
+    { total: 120, unit: 'requests/day' },
+  ])
+  expect(result.windows.every((row) => row.kind === 'configured_limit' && row.remaining === undefined)).toBe(true)
+  const ambiguous = request('venice', () => ({ data: { balances: { USD: null }, rateLimits: [entry, entry] } }))
+
+  expect(await readNativeRest(ambiguous.input)).toMatchObject({
+    availability: 'unavailable',
+    windows: [],
+    balances: [],
+  })
+})
+
+test.each(['ollama-cloud', 'chutes', 'kimi-for-coding', 'zai', 'venice'])(
+  '%s rejects foreign keys, overrides and local endpoints',
+  async (id) => {
+    const h = request(id, () => ({}))
+    const { provider } = h.input
+
+    for (const change of [
+      { integrationID: 'ollama' },
+      { id: 'ollama' },
+      { settings: { baseURL: 'http://localhost:11434' } },
+      { settings: { baseURL: 'https://ollama.com.example.org/v1' } },
+      { settings: { baseURL: '' } },
+    ]) {
+      expect(await readNativeRest({ ...h.input, provider: { ...provider, ...change } })).toBeUndefined()
+    }
+    expect(h.calls).toHaveLength(0)
+  },
+)
+
+test('Chutes reports subscription windows for the connection and excludes uncapped or incomplete periods', async () => {
+  const four = { remaining: 1.5, cap: 2, reset_at: '2026-12-24T08:00:00+00:00' }
+  const monthly = { remaining: 0, cap: 50 }
+  const h = request('chutes', () => ({ subscription: true, four_hour: four, monthly }))
+  const value = normalizeProviderQuota((await readNativeRest(h.input))!)
+
+  expect(h.calls[0].url.href).toBe('https://api.chutes.ai/users/me/subscription_usage')
+  expect(value.windows).toMatchObject([
+    { remaining: 75, durationMinutes: 240, scope: 'connection', resetsAt: Date.parse(four.reset_at) / 1000 },
+    { remaining: 0, scope: 'connection' },
+  ])
+  expect(value.windows[1].durationMinutes).toBeUndefined()
+  expect(() => normalizeProviderQuota({ ...value, connectionID: undefined })).toThrow()
+  const custom = request('chutes', () => ({
+    subscription: true,
+    four_hour: four,
+    monthly: { ...monthly, uncapped: true },
+  }))
+  const result = await readNativeRest(custom.input)
+
+  expect(result?.windows).toHaveLength(1)
+  const missing = request('chutes', () => ({ subscription: true, four_hour: { cap: 10 } }))
+
+  expect(await readNativeRest(missing.input)).toMatchObject({ availability: 'unavailable', windows: [] })
+})
 
 test.each([
   [

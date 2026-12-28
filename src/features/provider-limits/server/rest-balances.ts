@@ -10,15 +10,23 @@ import {
   poeBalances,
   siliconFlowBalances,
 } from './balance-parsers'
+import { readCodingPlan } from './coding-plan'
+import { chutesQuota } from './connection-quotas'
 import { matchingOrigin, nativeBaseURL } from './native-context'
 import { readProviderJson } from './native-http'
 import { balance, number, object } from './native-values'
+import { ollamaCloudQuota } from './ollama-cloud'
 import { miniMaxWindows, nanoWindows } from './subscription-parsers'
+import { veniceQuota } from './venice-quotas'
 
 import type { ProviderQuotaSnapshot } from '../../../entities/provider-limit'
 import type { NativeQuotaRequest } from './native-context'
 
 const origins: Record<string, string[]> = {
+  venice: ['https://api.venice.ai'],
+  huggingface: ['https://router.huggingface.co'],
+  'ollama-cloud': ['https://ollama.com'],
+  chutes: ['https://llm.chutes.ai', 'https://api.chutes.ai'],
   deepseek: ['https://api.deepseek.com'],
   moonshotai: ['https://api.moonshot.ai'],
   'moonshotai-cn': ['https://api.moonshot.cn'],
@@ -33,11 +41,28 @@ const origins: Record<string, string[]> = {
   anthropic: ['https://api.anthropic.com'],
 }
 
+function acceptsCredential({ canonical, provider, model, credential }: NativeQuotaRequest) {
+  if (!['chutes', 'ollama-cloud', 'huggingface', 'venice'].includes(canonical)) return true
+
+  const url = provider.settings?.baseURL
+
+  return (
+    credential.type === 'key' &&
+    provider.id === canonical &&
+    provider.integrationID === canonical &&
+    model.providerID === canonical &&
+    (url === undefined || (typeof url === 'string' && url.startsWith('https://')))
+  )
+}
+
 export async function readNativeRest(input: NativeQuotaRequest): Promise<ProviderQuotaSnapshot | undefined> {
   const { canonical, token, signal, fetcher, model, provider, apiModelID } = input
+
+  if (canonical === 'zai' || canonical === 'kimi-for-coding') return readCodingPlan(input)
+
   const allowed = origins[canonical]
 
-  if (!allowed || !matchingOrigin(provider, allowed)) return
+  if (!allowed || !matchingOrigin(provider, allowed) || !acceptsCredential(input)) return
 
   const read = (url: string, options?: Parameters<typeof readProviderJson>[4]) =>
     readProviderJson(fetcher, url, token, signal, options)
@@ -45,6 +70,31 @@ export async function readNativeRest(input: NativeQuotaRequest): Promise<Provide
     balanceSnapshot(model, provider.name, values, Date.now(), accountId)
 
   switch (canonical) {
+    case 'venice': {
+      return veniceQuota(input, await read('https://api.venice.ai/api/v1/api_keys/rate_limits'))
+    }
+
+    case 'huggingface': {
+      if (!input.billingTarget)
+        return { ...make([]), availability: 'unsupported', message: 'Cannot verify the Hugging Face billing target.' }
+
+      const personal = input.billingTarget === ':personal'
+      const path = personal ? 'settings' : `organizations/${input.billingTarget}`
+      const data = await read(`https://huggingface.co/api/${path}/billing/credits`)
+
+      return make(
+        balance('hf-credits', personal ? 'Personal Hub credits' : 'Organization Hub credits', data.balanceUsd, 'USD'),
+      )
+    }
+
+    case 'ollama-cloud': {
+      return ollamaCloudQuota(input, await read('https://ollama.com/api/balance'))
+    }
+
+    case 'chutes': {
+      return chutesQuota(input, await read('https://api.chutes.ai/users/me/subscription_usage'))
+    }
+
     case 'deepseek': {
       return make(deepSeekBalances(await read('https://api.deepseek.com/user/balance')))
     }

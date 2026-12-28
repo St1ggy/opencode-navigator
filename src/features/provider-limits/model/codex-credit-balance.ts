@@ -2,13 +2,14 @@ import type { QuotaBalance } from '../../../entities/provider-limit/model'
 import type { CodexLimit } from './codex-quota-windows'
 
 export function codexCreditBalance(usage: {
-  rateLimits: CodexLimit
+  rateLimits?: CodexLimit | null
   rateLimitsByLimitId: Record<string, CodexLimit> | null
 }): QuotaBalance[] {
   const ordinary = usage.rateLimitsByLimitId?.codex
   const legacy = usage.rateLimits
   const bucket =
-    ordinary ?? (legacy.limitId === 'codex' || (!legacy.limitId && !legacy.normalModelSlug) ? legacy : undefined)
+    ordinary ??
+    (legacy && (legacy.limitId === 'codex' || (!legacy.limitId && !legacy.normalModelSlug)) ? legacy : undefined)
   const credit = bucket?.credits
 
   if (!credit || (bucket?.limitId && bucket.limitId !== 'codex')) return []

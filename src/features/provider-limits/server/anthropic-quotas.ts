@@ -35,6 +35,6 @@ export async function readAnthropicQuota(input: NativeQuotaRequest) {
     message:
       windows.length > 0
         ? 'Configured rate limits; remaining capacity is not reported by this API.'
-        : 'No explicit rate-limit group was reported for the selected model.',
+        : 'No API rate-limit group was reported for this model. For Claude Pro or Max, check the 5-hour and weekly windows with /usage in Claude Code.',
   }
 }

@@ -88,6 +88,9 @@ def main():
 
     if os.environ.get("NAVIGATOR_GUI_QUOTA_FIXTURE") == "1":
         click("Synthetic fixture commands")
+        click("Select synthetic Console model")
+        wait("Sign in to OpenCode Console to view workspace limits.", showing=False)
+        click("Synthetic fixture commands")
         click("Select synthetic quota model")
         click("Link Codex account")
         wait("synthetic-account")

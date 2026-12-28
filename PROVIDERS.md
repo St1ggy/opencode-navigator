@@ -14,27 +14,41 @@ or credential files are returned to the renderer. Remote provider reads use the
 selected server's existing quota RPC. Missing capabilities and authentication
 failures remain explicit rather than enabling an alternate credential reader.
 
-The external provider contracts were rechecked on 2026-10-06; the public
-OpenCode Console/Go contract was added on 2026-10-28. The runtime also includes providers from
+The December 2026 review covers the built-in inventory. The runtime also includes providers from
 the host catalog; an unrecognized provider gets an explicit unverified-source state
 rather than fabricated quota values. Availability depends on the selected account,
 permissions, region, transport, and supported host APIs.
 
 ## Audited Read Sources
 
-OpenCode 2.2 adds a direct public `client.usage.limits` source for Console/Go.
+Console/Go uses the selected host's public usage API in the V2 TUI and both Desktop adapters.
+The packaged Rune test exercises signed-out behavior, synthetic Console and Go
+HTTP responses, and rejection of a response for another directory. The Electron
+2.2.6 renderer test substitutes a synthetic usage response after the signed-out
+check, switches from Console to Go and then restores the signed-out response.
+Electron 2.5.1 has signed-out accessibility coverage. These checks do not
+access a live billing account.
+Per-model budgets require an explicit spending value for the selected provider and model.
+If it is missing, Navigator omits that budget and keeps any independently reported workspace budgets.
 It takes priority for verified host coverage; an auth, permission, rate-limit or
 network failure does not switch to a credential-based or external reader.
 
 | Provider | Native source | Scope and prerequisites | Reference |
 | --- | --- | --- | --- |
+| Kimi Code | Plan summary and individual usage windows | Selected regional API key or OAuth connection. The CLI appends `/usages` to the platform base URL. Global `api.kimi.ai` follows that convention and has only synthetic coverage. No assumed weekly reset. | [Kimi CLI](https://github.com/MoonshotAI/kimi-cli/blob/9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82/src/kimi_cli/ui/shell/usage.py), [regional catalog](https://github.com/anomalyco/models.dev/tree/9863d19429d7bd8f7d9fbcdb4fcb5578da501356/providers) |
+| Z.ai / Zhipu GLM Coding Plan | Token plan percentages and reported reset dates | Personal Coding Plan keys only, on their respective regional hosts. Excludes team overrides and MCP call counters. | [Official usage plugin](https://github.com/zai-org/zai-coding-plugins/blob/0446d0bb0bc537d97d3ab3664c4b8b9c4a0e1254/plugins/glm-plan-usage/skills/usage-query-skill/scripts/query-usage.mjs) |
+| Chutes | Current subscription usage and caps | Selected key's four-hour and capped monthly percentages; uncapped periods have no finite counter | [Subscription usage](https://github.com/chutesai/chutes-api/blob/main/api/user/router.py) |
+| Venice AI | USD, DIEM and bundled credits for the selected key; configured RPM, TPM and RPD for the exact API model | Remaining counters and reset times come from native inference responses. The request period is unspecified. | [Key balances](https://docs.venice.ai/api-reference/endpoint/api_keys/rate_limits), [Rate limits](https://docs.venice.ai/api-reference/rate-limiting) |
+| Mistral | Organization API limits observed for the selected model | Only explicit request or token counters with a period on authenticated `api.mistral.ai` responses. A capacity error alone supplies no counter. No extra inference calls. | [Rate limits](https://docs.mistral.ai/resources/known-limitations), [429 errors](https://docs.mistral.ai/resources/error-glossary) |
+| Ollama Cloud | Included and purchased USD balances, included monthly allowance or legacy session and weekly percentages | Only the `ollama-cloud` integration; team balances are shared. Local Ollama keys are excluded. | [Balance](https://docs.ollama.com/api/balance) |
+| Hugging Face | Shared Hub credits in USD | Requires billing read access. `X-HF-Bill-To` selects an organization; conflicting targets and resource group IDs are unsupported. No personal fallback after rejection. | [Billing](https://huggingface.co/docs/inference-providers/pricing), [Hub credits](https://github.com/huggingface/huggingface_hub/blob/main/src/huggingface_hub/hf_api.py) |
 | OpenCode Console / Go | Public OpenCode 2.2 `usage.limits` client API | Workspace identity, applicable USD budgets and percent-based Go windows; no Navigator server required | [Published client](https://cdn.jsdelivr.net/npm/@opencode/client@2.2.5/dist/promise/generated/client.d.ts), [Usage schema](https://github.com/anomalyco/opencode/blob/v2.2.5/packages/schema/src/usage-limits.ts) |
 | OpenAI / Codex ChatGPT | Codex app-server account/rate-limit RPC, native credit balance and manual reset credits | Verified account identity; ordinary `codex` quota and `credits.balance` are account-scoped even with null model metadata. Keep the provider's balance string precision and explicit unlimited state; missing balance is not zero. Balances are independent of `rateLimitResetCredits`. Separate model buckets need explicit association; native durations describe quota windows, not time until reset | [Codex protocol](https://github.com/openai/codex/tree/main/codex-rs/app-server-protocol) |
 | OpenAI API | HTTP request/token/project-token rate-limit headers | Actual response for the selected model/account; HTTP transport | [Rate limits](https://developers.openai.com/api/docs/guides/rate-limits) |
 | Anthropic API | Native response headers and organization rate-limits API | Per-model headers; configured limits need an eligible org/admin credential and explicit model association | [Rate limits API](https://platform.claude.com/docs/en/manage-claude/rate-limits-api) |
 | Azure OpenAI | Native remaining request/token headers | Actual deployment response; does not expose a ChatGPT subscription | [Quotas and limits](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/quotas-limits) |
 | Groq | Native request/day and token/minute response headers | Actual response for the selected model/account | [Rate limits](https://console.groq.com/docs/rate-limits) |
-| Fireworks | Model response throughput headers; account quotas API | Native token/second capacities; account lookup must be unambiguous, and GPU quotas are excluded from chat-model views | [Serverless limits](https://docs.fireworks.ai/serverless/rate-limits), [Quotas API](https://docs.fireworks.ai/api-reference/list-quotas) |
+| Fireworks | Model response throughput headers; account quotas API | Tokens per minute for total, uncached and cache-adjusted prompts and generated output; account lookup must be unambiguous, and GPU quotas are excluded from chat-model views | [Serverless headers](https://docs.fireworks.ai/serverless/overview), [Quotas API](https://docs.fireworks.ai/api-reference/list-quotas) |
 | OpenRouter | Current-key USD spending budget and free-model daily requests | Normal inference key; free-model counters apply only to documented free variants | [Key API](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key) |
 | OpenRouter management | Account purchased/used credits in USD | Management key required; never substitute key budget for account balance | [Credits API](https://openrouter.ai/docs/api/api-reference/credits/get-remaining-credits) |
 | DeepSeek | Current-user currency balances | Existing inference API key; API supplies USD/CNY and separates granted/top-up balances | [Balance API](https://api-docs.deepseek.com/api/get-user-balance) |
@@ -57,13 +71,10 @@ network failure does not switch to a credential-based or external reader.
 | Amazon Bedrock | IAM/region Service Quotas and CloudWatch require additional cloud capabilities and exact model/quota mapping | [Bedrock quotas](https://docs.aws.amazon.com/bedrock/latest/userguide/quotas.html) |
 | Azure AI / Microsoft Foundry | Resource/deployment quotas and cloud management permissions; no portable credit balance from an inference key alone | [Foundry quotas](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/quotas-limits) |
 | Cerebras | Organization/project/model rate limits; parse only self-describing native counters actually present in the model response, never copy console tier examples | [Cerebras limits](https://inference-docs.cerebras.ai/support/rate-limits) |
-| Mistral | Organization request/token limits and remaining headers; do not infer missing counter units or a subscription balance | [Known limitations](https://docs.mistral.ai/resources/known-limitations) |
 | Together AI | Current serverless API exposes a retry interval on 429, not remaining counters; a portable remaining-credit API is not established by billing UI documentation | [Credits](https://docs.together.ai/docs/billing-credits), [Rate limits](https://docs.together.ai/docs/rate-limits) |
 | xAI / Grok | API usage differs from consumer subscriptions; management billing needs separate team credentials | [Developer docs](https://docs.x.ai/) |
 | Perplexity | API credits are separate from the consumer subscription and Computer credits; billing UI does not establish a remaining-credit read endpoint | [API billing](https://www.perplexity.ai/help-center/en/articles/10354847-api-payment-and-billing) |
-| Kimi Code subscription | Keep separate from Moonshot pay-as-you-go balance; undocumented usage/browser endpoints are not adopted | [Kimi Code](https://www.kimi.com/code/docs/en/) |
-| Z.ai / Zhipu GLM Coding Plan | Usage windows exist; monitor/dashboard endpoints require a documented external API contract before integration | [Coding Plan](https://docs.z.ai/devpack/overview) |
-| Qwen / Alibaba Cloud / DashScope | Model/project/cloud quota and billing permissions; browser OAuth state is not a portable quota source | [Model Studio docs](https://www.alibabacloud.com/help/en/model-studio/) |
+| Qwen / Alibaba Cloud / DashScope | `bl usage token-plan --output json` reports Token Plan usage. The CLI profile has no verified association with the selected OpenCode connection. Coding Plan and ordinary API billing are separate. | [Model Studio CLI](https://docs.bailian.console.aliyun.com/zh/model-studio/cli/usage-quota) |
 | Hugging Face Inference Providers | Hub request quotas are not automatically inference-model quotas or inference credits | [Hub limits](https://huggingface.co/docs/hub/rate-limits), [Inference pricing](https://huggingface.co/docs/inference-providers/pricing) |
 | Cloudflare Workers AI | Account billing/analytics and model/resource limits; do not derive remaining free allowance from static daily examples | [Workers AI limits](https://developers.cloudflare.com/workers-ai/platform/limits/) |
 | OpenCode Console / Go boundaries | Native workspace budgets and Go allowance are supported, not an inferred wallet balance; other providers need their own documented source | [Host usage source](https://github.com/anomalyco/opencode/blob/v2.2.5/packages/core/src/usage-limits.ts) |
@@ -77,7 +88,6 @@ network failure does not switch to a credential-based or external reader.
 | AI21 | Project/model rate limits; no independently verified subscription remaining-window API | [AI21 docs](https://docs.ai21.com/) |
 | Replicate | Model execution billing is distinct from subscription quota; no inferred remaining credits from prediction cost | [Billing](https://replicate.com/docs/topics/billing) |
 | Baseten / ModelScope / Nebius / Vultr / v0 | Additional billing permissions or an independently verified model/quota contract are required; protocol compatibility alone is insufficient | [OpenCode providers](https://opencode.ai/docs/providers/) |
-| Chutes | Public current-user quota routes exist, but native units and model/allowance semantics have not been independently established | [Users API](https://chutes.ai/docs/api-reference/users) |
 | Requesty | Management key/key ID and budget semantics are required; dated usage reports are not remaining quota | [Key management API](https://docs.requesty.ai/features/key-management-api) |
 
 ## Authentication And Host Boundaries

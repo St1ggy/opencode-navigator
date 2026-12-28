@@ -14,6 +14,7 @@ function harness() {
   let hangRead = false
   let billing: { multiplier?: number; tokenPrices?: object } = { multiplier: 1 }
   let premium: object | undefined = { remainingPercentage: 75 }
+  let modern: object | undefined
 
   class FakeClient {
     stopped = false
@@ -33,7 +34,7 @@ function harness() {
 
           if (hangRead) await new Promise(() => {})
 
-          return { quotaSnapshots: { premium_interactions: premium } }
+          return { quotaSnapshots: { premium_interactions: premium }, ...modern }
         },
       },
     }
@@ -90,11 +91,48 @@ function harness() {
     quota(value: object | undefined) {
       premium = value
     },
+    meters(value: object) {
+      modern = value
+    },
     billing(value: typeof billing) {
       billing = value
     },
   }
 }
+
+test('modern Copilot meters take precedence over the monthly fallback and preserve unknown allowances', async () => {
+  const h = harness()
+  const details = { provider: 'copilot' }
+  const meter = {
+    id: 'premium_interactions',
+    windowDuration: 'PT5H',
+    percentRemaining: 25,
+    resetsAt: '2026-12-24T10:00:00Z',
+  }
+
+  try {
+    h.meters({
+      details,
+      meters: [meter, { ...meter, windowDuration: 'P1W', percentRemaining: 0 }, { ...meter, id: 'chat' }],
+    })
+    const result = await h.reader.read(h.input())
+
+    expect(result.windows).toMatchObject([
+      { durationMinutes: 300, remaining: 25 },
+      { durationMinutes: 10_080, remaining: 0 },
+    ])
+    for (const empty of [
+      { details, meters: [] },
+      { details, meters: [{ ...meter, percentRemaining: null }] },
+      { details: { provider: 'm365' }, meters: [meter] },
+    ]) {
+      h.meters(empty)
+      expect(await h.reader.read(h.input())).toMatchObject({ availability: 'unavailable', windows: [] })
+    }
+  } finally {
+    await h.reader.dispose()
+  }
+})
 
 test('Copilot uses explicit host tokens and only model-associated premium allowances', async () => {
   const h = harness()
