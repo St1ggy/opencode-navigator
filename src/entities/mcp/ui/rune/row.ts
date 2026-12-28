@@ -1,6 +1,8 @@
 import type { McpItem, readMcpCatalog } from '../../catalog'
 
 export type RuneMcpControls = {
+  modes?: ReadonlyMap<string, 'direct' | 'code' | 'unknown'>
+  reviewRouting?: (name: string, mode: 'direct' | 'code') => void
   writable: boolean
   pending: (name: string) => boolean
   details: (name: string, message: string) => Promise<void>
@@ -16,11 +18,16 @@ const statusNames: Record<McpItem['status'], string> = {
   pending: 'Connecting',
 }
 
+export function canToggleRuneMcp(panel: Pick<RuneMcpControls, 'writable'>, status: unknown) {
+  return panel.writable && (status === 'connected' || status === 'disabled' || status === 'failed')
+}
+
 export function renderRuneMcpRow(
   ui: UiLibrary,
   panel: RuneMcpControls,
   { name, status, error }: NonNullable<ReturnType<typeof readMcpCatalog>>[number],
   prefix = '',
+  toggle: () => void = () => void panel.setConnected(name, status !== 'connected'),
 ) {
   const label =
     typeof status === 'string' && Object.hasOwn(statusNames, status)
@@ -28,7 +35,7 @@ export function renderRuneMcpRow(
       : 'Status unavailable'
   const pending = panel.pending(name) || status === 'pending'
   const checked = status === 'connected'
-  const enabled = panel.writable && (checked || status === 'disabled' || status === 'failed')
+  const enabled = canToggleRuneMcp(panel, status)
   const action = checked ? 'Disconnect' : 'Connect'
   const info = error
     ? ui.iconButton({
@@ -45,12 +52,27 @@ export function renderRuneMcpRow(
         label: `${action} ${name}`,
         checked,
         disabled: !enabled,
-        onChange: () => void panel.setConnected(name, !checked),
+        onChange: toggle,
       })
 
+  const mode = panel.modes?.get(name)
+  const routing = mode && { code: 'Code Mode', direct: 'Direct', unknown: undefined }[mode]
+  const review =
+    panel.reviewRouting && mode && mode !== 'unknown'
+      ? ui.iconButton({
+          key: `${prefix}routing-${name}`,
+          icon: 'code-slash',
+          label: `Review ${routing} routing for ${name}`,
+          help: 'Review manual routing change',
+          disabled: pending,
+          onPress: () => panel.reviewRouting?.(name, mode),
+        })
+      : null
+
   return ui.settingsRow(
-    { id: `${prefix}${name}`, title: name, description: label },
+    { id: `${prefix}${name}`, title: name, description: routing ? `${label} · ${routing}` : label },
     ui.row({ align: 'center', gap: 6 }, [
+      panel.reviewRouting ? ui.row({ w: 30, justify: 'center' }, [review]) : null,
       ui.row({ w: 30, justify: 'center' }, [info]),
       ui.row({ w: 40, h: 24, align: 'center', justify: 'center' }, [connection]),
     ]),

@@ -1,7 +1,18 @@
 import { applyEdits, findNodeAtLocation, getNodeValue, modify, parseTree } from 'jsonc-parser'
 
-import type { RoutingEntry, RoutingState } from './types'
 import type { Node, ParseError } from 'jsonc-parser'
+
+export type RoutingEntry = {
+  path?: string
+  servers?: Record<string, unknown>
+}
+
+export type RoutingState = {
+  mode: 'code' | 'direct' | 'unknown'
+  explicit: boolean
+  source?: string
+  reason?: string
+}
 
 function serverObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))

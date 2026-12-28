@@ -3,12 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
+    "./server": "./local.mjs",
     "./gui-experimental": "./plugin.toml"
   },
   "files": [
     "plugin.toml",
     "init.js",
+    "local.mjs",
     "session.js",
-    "quota.mjs"
+    "quota.mjs",
+    "model.mjs"
   ]
 }

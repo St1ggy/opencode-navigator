@@ -1,5 +1,6 @@
-import { executeRunsFromMessages } from '../../features/code-mode/activity'
+import { executeActivity, executeRunsFromMessages } from '../../features/code-mode/activity'
 import { renderRuneExecuteDetails } from '../../features/code-mode/rune'
+import { createRuneScrollViews } from '../../shared/ui/rune'
 
 import { visitRuneMessagePages } from './message-pages'
 import { sameRuneSession } from './route'
@@ -20,11 +21,16 @@ export function createRuneCodeMode(
   const changed = context.CreateSignal()
   let last = routed()
   let pages = 1
+  let activityTab: 'active' | 'recent' | undefined
+  let expanded = false
+  let clock: TaskHandle | undefined
   let selected: string | undefined
   let tab: ExecutePayload = 'input'
   const raw = new Set<ExecutePayload>()
+  const scroll = createRuneScrollViews()
 
   function clearSelection() {
+    scroll.clear()
     selected = undefined
     raw.clear()
   }
@@ -42,8 +48,13 @@ export function createRuneCodeMode(
 
     last = next
     pages = 1
+    activityTab = undefined
+    expanded = false
+    clock?.cancel()
+    clock = undefined
     close()
   })
+  context.Disposing.Connect(() => clock?.cancel())
   Server.Connected.Connect(close)
 
   function readRuns(session: Session): Pick<RuneCodeMode, 'status' | 'runs'> {
@@ -63,6 +74,7 @@ export function createRuneCodeMode(
 
   function open(run: ExecuteRun) {
     selected = run.id
+    scroll.clear()
     tab = 'input'
 
     if (run.error !== undefined) tab = 'error'
@@ -89,6 +101,7 @@ export function createRuneCodeMode(
         ])
 
       return renderRuneExecuteDetails(ui, run, {
+        scroll,
         tab,
         raw: raw.has(tab),
         setTab: (value) => {
@@ -105,9 +118,38 @@ export function createRuneCodeMode(
     },
   })
 
-  return function codeModePanel(session: Session): RuneCodeMode {
+  let previousLimit: number | undefined
+
+  return function codeModePanel(session: Session, limit?: number): RuneCodeMode {
+    const snapshot = readRuns(session)
+
+    if (previousLimit !== limit) expanded = false
+
+    previousLimit = limit
+    const activity = executeActivity(snapshot.runs, activityTab, expanded, limit)
+
+    if (!clock && activity.tab === 'active' && activity.counts.active > 0)
+      clock = task.delay(1, () => {
+        clock = undefined
+
+        if (sameRuneSession(session, routed())) changed.Fire()
+      })
+
     return {
-      ...readRuns(session),
+      ...snapshot,
+      activity,
+      select(value) {
+        if (!sameRuneSession(session, routed())) return
+
+        activityTab = value
+        changed.Fire()
+      },
+      toggleAll() {
+        if (!sameRuneSession(session, routed())) return
+
+        expanded = !expanded
+        changed.Fire()
+      },
       refresh: () => {
         if (sameRuneSession(session, routed())) messages.refresh()
       },

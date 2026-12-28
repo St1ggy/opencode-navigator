@@ -1,8 +1,8 @@
-import { toolbarPinIcons, toolbarPinKey } from '../../../entities/preferences/model'
+import { toolbarPinIcons, toolbarPinKey } from '../../../entities/preferences/toolbar'
 
-import type { ToolbarPin } from '../../../entities/preferences/model'
-import type { QuickActionId } from '../../../entities/quick-action/model'
-import type { SkillInfo } from '../../../entities/skill/model'
+import type { ToolbarPin } from '../../../entities/preferences/toolbar'
+import type { SkillInfo } from '../../../entities/skill/info'
+import type { QuickActionId } from '../../../shared/config'
 
 export function createPinnedToolbarModel(ports: {
   pins(): readonly ToolbarPin[]

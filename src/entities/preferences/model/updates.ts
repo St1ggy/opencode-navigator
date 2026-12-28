@@ -8,13 +8,16 @@ import type {
   QuickActionId,
   SectionLayoutDefault,
 } from './schema'
-import type { ToolbarPinUpdate } from './toolbar-pins'
+import type { ToolbarPin, ToolbarPinUpdate } from './toolbar-pins'
 
 export type PreferenceTarget = { kind: 'global' } | { kind: 'worktree'; key: string }
 
 export type PreferencesUpdate = {
   target?: PreferenceTarget
   expectedScope?: string
+  expectedTrust?: string
+  expectedCodexAccount?: string | null
+  expectedPresets?: string
   layout?: SectionLayoutDefault
   clearLayout?: boolean
   behavior?: Partial<PluginSettings>
@@ -43,6 +46,7 @@ export type PreferencesUpdate = {
     skillGroup?: { location: string; group?: string }
     autoApprovePermissions?: boolean
     toolbarPin?: ToolbarPinUpdate
+    toolbarDraft?: { expected: string; pins: ToolbarPin[] }
     codexAccountBinding?: { providerID: string; modelID?: string; connectionID?: string; accountID?: string }
     pendingResetAttempt?: PendingResetAttempt
     clearPendingResetAttempt?: string

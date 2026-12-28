@@ -22,6 +22,11 @@ test('readable payloads use only exact public code/text envelopes and raw retain
   expect(executePayloadContent('output', null, true).text).toBe('null')
   expect(executePayloadContent('output', 'result', true).text).toBe('"result"')
   expect(executePayloadContent('error', undefined, false).available).toBe(false)
+  const failure = { type: 'unknown', message: 'first\nsecond', details: { code: 123 } }
+
+  expect(executePayloadContent('error', failure, false).text).toBe(failure.message)
+  expect(JSON.parse(executePayloadContent('error', failure, true).text)).toEqual(failure)
+  expect(executePayloadContent('error', { message: ' ', code: 1 }, false).text).toContain('"code": 1')
 })
 
 test('inspector retains per-tab raw view and scroll, follows payload updates without forcing selection', () => {

@@ -37,6 +37,7 @@ const pin = Schema.Union([
   Schema.Struct({ ...icons, kind: Schema.Literal('action'), id: action }),
   Schema.Struct({ ...icons, kind: Schema.Literal('skill'), location: string, name: string }),
 ])
+const pinDraft = Schema.Struct({ expected: string, pins: Schema.mutable(Schema.Array(pin)) })
 const pinUpdate = Schema.Union([
   Schema.Struct({ operation: Schema.Literal('pin'), pin }),
   Schema.Struct({
@@ -93,6 +94,8 @@ export const PreferencesChange = Schema.Struct({
     ]),
   ),
   expectedScope: optional(string),
+  expectedTrust: optional(string),
+  expectedPresets: optional(string),
   layout: optional(layout),
   clearLayout: optional(boolean),
   behavior: optional(behavior),
@@ -119,6 +122,7 @@ export const PreferencesChange = Schema.Struct({
       skillGroup: optional(Schema.Struct({ location: string, group: optional(string) })),
       autoApprovePermissions: optional(boolean),
       toolbarPin: optional(pinUpdate),
+      toolbarDraft: optional(pinDraft),
       codexAccountBinding: optional(
         Schema.Struct({
           providerID: string,

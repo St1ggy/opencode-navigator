@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { preferencePresetCatalog } from '../src/entities/preferences/presets'
 import { createPreferencesStore } from '../src/preferences-store'
 
 import type { SectionVisibility, SidebarSection } from '../src/state'
@@ -17,6 +18,102 @@ const defaults: SectionVisibility = {
   lsp: true,
   mcp: true,
 }
+
+test('only one window claims the guide or an upgrade, preserving private settings', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'navigator-startup-'))
+  const windows = [createPreferencesStore(directory), createPreferencesStore(directory)]
+
+  try {
+    await windows[0].update({ user: { favoriteSkills: ['/synthetic'] } })
+    const first = await Promise.all(windows.map((store) => store.claimStartup('1.0.0')))
+
+    expect(first.filter((item) => item.first)).toHaveLength(1)
+    expect(first.every((item) => !item.previous)).toBe(true)
+    const upgraded = await Promise.all(windows.map((store) => store.claimStartup('1.0.1')))
+
+    expect(upgraded.filter((item) => item.previous === '1.0.0')).toHaveLength(1)
+    expect(upgraded.every((item) => !item.first)).toBe(true)
+    const saved = await windows[1].load()
+
+    expect(saved.user.favoriteSkills).toEqual(['/synthetic'])
+    expect(saved.user.previousNavigatorVersion).toBe('1.0.0')
+    expect(saved.user.lastNavigatorVersion).toBe('1.0.1')
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a stale reset cannot remove Skill trust granted by another window', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'navigator-trust-'))
+  const rune = createPreferencesStore(directory)
+  const tui = createPreferencesStore(directory)
+
+  try {
+    await tui.update({ user: { skillConfirmation: { location: '/synthetic', skipped: true } } })
+    await expect(rune.update({ expectedTrust: '[]', user: { clearSkillConfirmations: true } })).rejects.toThrow(
+      'Trusted Skills changed',
+    )
+    expect((await tui.load()).user.skippedSkillConfirmations).toEqual(['/synthetic'])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a toolbar draft cannot replace a concurrent pin edit or silently discard invalid entries', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'navigator-pins-'))
+  const rune = createPreferencesStore(directory)
+  const tui = createPreferencesStore(directory)
+  const pin = { kind: 'action', id: 'session.new', icon: 'plus' } as const
+
+  try {
+    await tui.update({ user: { toolbarPin: { operation: 'pin', pin } } })
+    await expect(rune.update({ user: { toolbarDraft: { expected: '[]', pins: [] } } })).rejects.toThrow(
+      'Toolbar changed',
+    )
+    const expected = JSON.stringify([pin])
+
+    await expect(rune.update({ user: { toolbarDraft: { expected, pins: [pin, pin] } } })).rejects.toThrow(
+      'Invalid toolbar draft',
+    )
+    await tui.update({ user: { favoriteSkills: ['/synthetic'] } })
+    await rune.update({ user: { toolbarDraft: { expected, pins: [{ ...pin, text: 'New' }] } } })
+    const saved = await tui.load()
+
+    expect(saved.user.toolbarPins).toEqual([{ ...pin, text: 'New' }])
+    expect(saved.user.favoriteSkills).toEqual(['/synthetic'])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a stale Rune account confirmation cannot replace a concurrent TUI connection binding', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'navigator-binding-'))
+  const rune = createPreferencesStore(directory)
+  const tui = createPreferencesStore(directory)
+  const target = { providerID: 'openai', connectionID: 'credential:synthetic' }
+
+  try {
+    await tui.update({ user: { codexAccountBinding: { ...target, accountID: 'first' } } })
+    await expect(
+      rune.update({
+        expectedCodexAccount: null,
+        user: { codexAccountBinding: { ...target, accountID: 'stale' } },
+      }),
+    ).rejects.toThrow('saved Codex account changed')
+    const saved = await tui.load()
+
+    expect(Object.values(saved.user.codexAccountBindings ?? {})).toEqual(['first'])
+    await rune.update({
+      expectedCodexAccount: 'first',
+      user: { codexAccountBinding: { ...target, accountID: 'second' } },
+    })
+    const updated = await tui.load()
+
+    expect(Object.values(updated.user.codexAccountBindings ?? {})).toEqual(['second'])
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
 
 test.each([false, true])(
   'a recovery marker respects the deadline and lock ownership (replaced: %s)',
@@ -145,6 +242,36 @@ test('atomically replaces imported scope settings and rejects a stale preview', 
       ).rejects.toThrow('Settings changed after this preview'),
     )
     expect((await store.load()).worktrees['/repo'].mcp).toEqual({ context7: 'enabled', wiki: 'disabled' })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('a guarded preset edit preserves unrelated writes and rejects a concurrent preset edit', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'navigator-preset-guard-'))
+
+  try {
+    const rune = createPreferencesStore(directory)
+    const tui = createPreferencesStore(directory)
+    const before = await rune.load()
+    const expectedPresets = JSON.stringify(preferencePresetCatalog(before.user))
+
+    await tui.update({ user: { favoriteMcpServer: { name: 'synthetic-bookmark', favorite: true } } })
+    await rune.update({
+      expectedPresets,
+      user: { mcpPreset: { operation: 'save', name: 'Focus', states: { docs: 'enabled' } } },
+    })
+    await expect(
+      rune.update({
+        expectedPresets,
+        user: { mcpPreset: { operation: 'delete', name: 'Focus' } },
+      }),
+    ).rejects.toThrow('Saved presets changed')
+
+    const saved = await tui.load()
+
+    expect(saved.user.favoriteMcpServers).toEqual(['synthetic-bookmark'])
+    expect(saved.user.mcpPresets).toEqual({ Focus: { docs: 'enabled' } })
   } finally {
     await rm(directory, { recursive: true, force: true })
   }

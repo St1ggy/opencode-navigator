@@ -12,11 +12,31 @@ module.exports = plugin.defineWindow((ctx) => {
   const Toast = ctx.GetService('Toast')
   const Commands = ctx.GetService('Commands')
   const Composer = ctx.GetService('Composer')
+  const Models = ctx.GetService('Models')
   const Timeline = ctx.GetService('Timeline')
   const Theme = ctx.GetService('Theme')
   const endpoint = ctx.options.endpoint
+  const project = typeof ctx.options.project === 'string' ? ctx.options.project : undefined
   const remoteKey = `${ctx.id}:synthetic-remote`
   const reverted = ctx.CreateSignal()
+  const endpointChanged = ctx.CreateSignal()
+
+  let connections = 0
+  let routes = 0
+  let updates = 0
+
+  Server.Connected.Connect(() => {
+    connections++
+    endpointChanged.Fire()
+  })
+  Sessions.RoutedChanged.Connect(() => {
+    routes++
+    endpointChanged.Fire()
+  })
+  Server.OnEvent('config.updated', { server: '*' }).Connect(() => {
+    updates++
+    endpointChanged.Fire()
+  })
   let hasRevert = false
   /**
    * @type {ThemeScheme | undefined}
@@ -41,6 +61,24 @@ module.exports = plugin.defineWindow((ctx) => {
    * @type {string | undefined}
    */
   let remoteSession
+  /**
+   * @type {string | undefined}
+   */
+  let remoteChild
+
+  let resumed = false
+  let seeded = false
+  let catalogReady = false
+
+  async function seedCatalog() {
+    const id = 'ses_fixture_rune_todo'
+
+    for (let index = 0; index < 16; index++) {
+      await createChild('local', id, `Scroll child ${index}`)
+    }
+    catalogReady = true
+    reverted.Fire()
+  }
 
   /**
    * @param {string} server
@@ -48,7 +86,12 @@ module.exports = plugin.defineWindow((ctx) => {
    * @param {string} title
    */
   async function createChild(server, parentID, title) {
-    const response = await Server.RequestAsync('POST', '/api/session', { parentID, title }, { server })
+    const response = await Server.RequestAsync(
+      'POST',
+      '/api/session',
+      { parentID, title, ...(project && { location: { directory: project } }) },
+      { server },
+    )
     const id = response.json?.data?.id
 
     if (!response.ok || typeof id !== 'string' || response.json.data.parentID !== parentID)
@@ -87,6 +130,22 @@ module.exports = plugin.defineWindow((ctx) => {
    */
   async function routeRemote(session) {
     try {
+      if (resumed && !remoteSession) {
+        // Reuse the original transcript. Deliberately drift from its saved
+        // Worktree before Navigator sees the remote route.
+        const query = `location%5Bdirectory%5D=${Server.EncodeUri(session.directory)}`
+        const response = await Server.RequestAsync(
+          'POST',
+          `/api/experimental/mcp/synthetic-shared-mcp/connect?${query}`,
+          undefined,
+          { server: remoteKey },
+        )
+
+        if (!response.ok) throw new Error(`Could not prepare remote connection: ${response.status}`)
+
+        remoteSession = 'ses_fixture_remote_compact'
+      }
+
       if (!remoteSession) {
         const created = await Server.RequestAsync(
           'POST',
@@ -99,7 +158,37 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!created.ok || typeof remote?.id !== 'string' || remote.location?.directory !== session.directory)
           throw new Error(`Could not create session in the same directory: ${created.status}`)
 
-        remoteSession = remote.id
+        const imported = await Server.RequestAsync(
+          'POST',
+          '/api/experimental/session/import',
+          {
+            info: { ...remote, id: 'ses_fixture_remote_compact' },
+            location: remote.location,
+            messages: [
+              {
+                id: 'msg_fixture_remote_prompt',
+                type: 'user',
+                text: 'Synthetic remote prompt',
+                time: { created: Date.now() - 2000 },
+              },
+              {
+                id: 'msg_fixture_remote_answer',
+                type: 'assistant',
+                agent: 'build',
+                model: { providerID: 'synthetic', id: 'synthetic' },
+                time: { created: Date.now() - 1000, completed: Date.now() - 900 },
+                content: [{ type: 'text', text: 'Synthetic remote answer' }],
+              },
+            ],
+          },
+          { server: remoteKey },
+        )
+
+        if (!imported.ok || imported.json?.data?.id !== 'ses_fixture_remote_compact')
+          throw new Error(`Could not seed remote history: ${imported.status}`)
+
+        remoteSession = 'ses_fixture_remote_compact'
+        remoteChild = await createChild(remoteKey, remoteSession, 'Synthetic remote Subagent')
       }
 
       if (!remoteSession || !Tabs.Open({ server: remoteKey, sessionId: remoteSession }))
@@ -109,16 +198,114 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
+  async function runSyntheticSubagent() {
+    if (!remoteChild || Sessions.Routed()?.id !== remoteSession || Servers.Current() !== remoteKey) return
+
+    const response = await Server.RequestAsync(
+      'POST',
+      `/api/session/${Server.EncodeUri(remoteChild)}/prompt`,
+      { text: 'Synthetic HTTP fixture only' },
+      { server: remoteKey },
+    )
+
+    if (!response.ok) Toast.Show({ title: `Synthetic Subagent could not start: ${response.status}`, variant: 'error' })
+  }
+
+  async function selectCodex() {
+    const response = await Server.RequestAsync(
+      'POST',
+      '/api/credential',
+      {
+        integrationID: 'openai',
+        activate: true,
+        value: {
+          type: 'oauth',
+          methodID: 'chatgpt-browser',
+          access: 'synthetic-access',
+          refresh: 'synthetic-refresh',
+          expires: 1_900_000_000_000,
+          metadata: {},
+        },
+      },
+      { server: 'local' },
+    )
+
+    if (response.ok) Composer.SetModel('synthetic-codex', 'synthetic-model')
+    else Toast.Show({ title: 'Synthetic Codex setup failed', variant: 'error' })
+  }
+
+  /**
+   * @param {boolean | null} local
+   */
+  function codexControl(local) {
+    if (!local || !endpoint) return null
+
+    return ui.button({
+      key: 'select-codex',
+      text: 'Codex',
+      disabled: !Models.Get('synthetic-codex', 'synthetic-model').modelName,
+      onPress: () => void selectCodex(),
+    })
+  }
+
   function quotaModelControl() {
-    const model = Composer.Model()?.modelId
+    const model = Composer.Model()
+    const samples = [
+      'venice',
+      'zai-coding-plan',
+      'kimi-code-plan-cn',
+      'kimi-code-plan-global',
+      'chutes',
+      'ollama-cloud',
+      'huggingface',
+      'console',
+      'opencode-go',
+    ].map((id) => `quota-${id}`)
+    const next = samples[samples.indexOf(model?.modelId ?? '') + 1]
+    const modelName = model ? `${model.providerId}/${model.modelId}` : 'unavailable'
+    const ready = Boolean(
+      Models.Get('synthetic', 'synthetic').modelName && Models.Get('synthetic', 'synthetic-other').modelName,
+    )
 
     return ui.row({ gap: 8 }, [
       ui.button({
-        key: 'navigator-rune-quota-model',
-        text: 'Switch quota model',
-        onPress: () => Composer.SetModel('synthetic', model === 'synthetic' ? 'synthetic-other' : 'synthetic'),
+        key: 'navigator-rune-next-sample',
+        text: 'Next',
+        disabled: !next || !Models.Get('synthetic', next).modelName,
+        onPress: () => {
+          if (next) Composer.SetModel('synthetic', next)
+        },
       }),
-      ui.text(`Quota fixture model: ${model ?? 'unavailable'}`),
+      ui.button({
+        key: 'navigator-rune-quota-model',
+        text: 'Select quota model',
+        disabled: !ready,
+        onPress: () => Composer.SetModel('synthetic', 'synthetic'),
+      }),
+      ui.button({
+        key: 'navigator-rune-alt-quota-model',
+        text: 'Select alternate model',
+        disabled: !ready,
+        onPress: () => Composer.SetModel('synthetic', 'synthetic-other'),
+      }),
+      ui.text(ready ? 'Quota fixture catalog ready' : 'Waiting for quota fixture catalog'),
+      ui.text(`Quota fixture model: ${modelName}`),
+      ui.button({
+        key: 'navigator-rune-console',
+        text: model?.providerId === 'synthetic-console' ? 'Go' : 'Console',
+        disabled: !Models.Get('synthetic-console', 'workspace').modelName,
+        onPress: () =>
+          Composer.SetModel(
+            model?.providerId === 'synthetic-console' ? 'opencode-go' : 'synthetic-console',
+            'workspace',
+          ),
+      }),
+      ui.button({
+        key: 'navigator-rune-run-subagent',
+        text: 'Run synthetic Subagent',
+        disabled: !remoteChild,
+        onPress: () => void runSyntheticSubagent(),
+      }),
     ])
   }
 
@@ -151,6 +338,110 @@ module.exports = plugin.defineWindow((ctx) => {
     ])
   }
 
+  function catalogControl() {
+    if (!resumed) return null
+
+    return ui.button({
+      key: 'seed-catalog',
+      text: catalogReady ? 'Catalog seeded' : 'Seed catalog',
+      disabled: catalogReady,
+      onPress: () => void seedCatalog(),
+    })
+  }
+
+  function readyAddress() {
+    return Servers.List().find(
+      (item) => /^https?:\/\/(?:127\.0\.0\.1|\[::1\]):\d+$/u.test(item.key) && item.state === 'ready',
+    )
+  }
+
+  /**
+   * @param {Session | null} session
+   */
+  function addressControl(session) {
+    if (!session || !probe) return
+
+    const address = readyAddress()
+
+    if (address && session.serverId === address.key) {
+      const local = probe
+
+      return ui.row({ gap: 6 }, [
+        ui.button({
+          key: 'open-address-panel',
+          text: `Address panel: ${Servers.Endpoint(address.key)?.sameMachine}`,
+          onPress: () => Layout.OpenPanel('opencode-navigator-rune:navigator', { sessionId: session.id }),
+        }),
+        ui.button({
+          key: 'leave-address',
+          text: 'Return to local',
+          onPress: () => Tabs.Open({ server: local.server, sessionId: local.id }),
+        }),
+      ])
+    }
+
+    if (address && seeded && session.id === probe.id) {
+      const open = async () => {
+        const response = await Server.RequestAsync(
+          'POST',
+          '/api/session',
+          { title: 'Address fixture', location: { directory: session.directory } },
+          { server: address.key },
+        )
+
+        if (response.ok) Tabs.Open({ server: address.key, sessionId: response.json.data.id })
+      }
+
+      return ui.button({
+        key: 'open-address-session',
+        text: 'Open address session',
+        onPress: () => void open(),
+      })
+    }
+  }
+
+  function reopenAddress() {
+    if (seeded || !resumed || !remoteSession) return null
+
+    const address = readyAddress()
+    const open = async () => {
+      if (!address || !project || !remoteSession) return
+
+      const query = `location%5Bdirectory%5D=${Server.EncodeUri(project)}`
+      const response = await Server.RequestAsync(
+        'POST',
+        `/api/experimental/mcp/synthetic-remote-only-mcp/connect?${query}`,
+        undefined,
+        { server: address.key },
+      )
+
+      if (response.ok) Tabs.Open({ server: address.key, sessionId: remoteSession })
+    }
+
+    return ui.button({
+      key: 'reopen-address',
+      text: 'Address',
+      disabled: !address,
+      onPress: () => void open(),
+    })
+  }
+
+  function startLocal() {
+    if (Servers.Endpoint('local')?.sameMachine) return null
+
+    return ui.button({
+      key: 'start-local',
+      text: 'Start synthetic local server',
+      onPress: () => Servers.Connect('local'),
+    })
+  }
+
+  function timelineAnchor() {
+    if (!endpoint || Layout.Narrow()) return null
+
+    return ui.text(`Timeline anchor: ${Timeline.ActiveMessage() ?? 'none'}`)
+  }
+
   ctx.AddSlot({
     id: 'ready',
     at: 'window.bottom',
@@ -159,10 +450,15 @@ module.exports = plugin.defineWindow((ctx) => {
 
       const local = session && session.id === probe?.id && session.serverId === probe.server
       const remote = session && session.id === remoteSession && session.serverId === remoteKey
+      const address = addressControl(session)
+
+      if (address) return ui.row({}, [address])
 
       if (session && (local || remote))
         return ui.row({ gap: 8 }, [
           Layout.Narrow() ? ui.text('Synthetic narrow shell ready') : null,
+          catalogControl(),
+          reopenAddress(),
           ui.button({
             key: 'navigator-rune-open-panel',
             text: 'Open Rune fixture panel',
@@ -171,6 +467,8 @@ module.exports = plugin.defineWindow((ctx) => {
           ui.button({
             key: 'navigator-rune-open-native',
             text: 'Open native Navigator panel',
+            help: `Fixture events: connections=${connections}, routes=${routes}, config=${updates}`,
+            disabled: Boolean(local) && !Servers.Endpoint('local')?.sameMachine,
             onPress: () => Layout.OpenPanel('opencode-navigator-rune:navigator', { sessionId: session.id }),
           }),
           local && endpoint
@@ -205,9 +503,8 @@ module.exports = plugin.defineWindow((ctx) => {
               })
             : null,
           remote ? quotaModelControl() : null,
-          local && endpoint && !Layout.Narrow()
-            ? ui.text(`Timeline anchor: ${Timeline.ActiveMessage() ?? 'none'}`)
-            : null,
+          local ? timelineAnchor() : null,
+          codexControl(local),
           themeControl(Boolean(local)),
         ])
 
@@ -224,13 +521,25 @@ module.exports = plugin.defineWindow((ctx) => {
 
       return ui.row({ gap: 8 }, [
         verify,
+        ui.button({
+          key: 'resume-remote-history',
+          text: 'Resume remote history',
+          disabled: Servers.List().every((server) => server.key !== remoteKey || server.state !== 'ready'),
+          onPress: () => {
+            remoteSession = 'ses_fixture_remote_compact'
+            Tabs.Open({ server: remoteKey, sessionId: remoteSession })
+          },
+        }),
         !session && Servers.Current() === remoteKey && Composer.Active() && Composer.Directory()
           ? ui.text('Synthetic remote draft ready')
           : null,
+        startLocal(),
         ui.button({
           key: 'navigator-rune-resume',
           text: 'Resume synthetic Navigator session',
+          disabled: !Servers.Endpoint('local')?.sameMachine,
           onPress: () => {
+            resumed = true
             probe = { id: 'ses_fixture_rune_todo', server: 'local' }
 
             if (!Tabs.Open({ server: probe.server, sessionId: probe.id })) probe = undefined
@@ -290,10 +599,15 @@ module.exports = plugin.defineWindow((ctx) => {
           )
 
         const title = 'Synthetic Navigator Rune session'
-        const created = await Server.RequestAsync('POST', '/api/session', { title }, { server })
+        const created = await Server.RequestAsync(
+          'POST',
+          '/api/session',
+          { title, ...(project && { location: { directory: project } }) },
+          { server },
+        )
         let session = created.json?.data
 
-        if (!created.ok || typeof session?.id !== 'string')
+        if (!created.ok || typeof session?.id !== 'string' || (project && session.location?.directory !== project))
           throw new Error(`Could not create synthetic session: ${created.status}`)
 
         if (endpoint) {
@@ -301,6 +615,7 @@ module.exports = plugin.defineWindow((ctx) => {
           const child = await createChild(server, session.id, 'Synthetic direct Subagent')
 
           await createChild(server, child, 'Synthetic nested Subagent')
+          seeded = true
         }
 
         probe = { id: session.id, server }

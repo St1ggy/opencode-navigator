@@ -13,7 +13,5 @@ export function assignGroup(groups: Readonly<Record<string, string>> | undefined
 
   const canonical = Object.values(next).find((item) => item.toLocaleLowerCase() === group.toLocaleLowerCase())
 
-  next[key] = canonical ?? group
-
-  return next
+  return { ...next, [key]: canonical ?? group }
 }

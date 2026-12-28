@@ -1,5 +1,6 @@
 import { preferencesScope } from '../../../shared/config'
 import { sessionTarget } from '../../../shared/lib/location/identity'
+import { remoteWorktreeKey } from '../../native/worktree-key'
 
 import type { SessionRef } from '@opencode/plugin/gui'
 
@@ -18,5 +19,5 @@ export function guiPreferenceScope(session: SessionRef | undefined) {
   // Match the 2.x TUI adapter's effective location directory, not the parent project's root.
   const path = preferencesScope({ directory: scope.directory })
 
-  return session.server.local ? path : JSON.stringify([scope.serverID, path])
+  return session.server.local ? path : remoteWorktreeKey(scope.serverID, path)
 }

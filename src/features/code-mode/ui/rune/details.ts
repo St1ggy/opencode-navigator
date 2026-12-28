@@ -6,9 +6,11 @@ import {
   executeReferenceView,
 } from '../../activity'
 
+import type { RuneScrollViews } from '../../../../shared/ui/rune'
 import type { ExecutePayload, ExecuteRun } from '../../activity'
 
 export type RuneExecuteDetails = {
+  scroll: RuneScrollViews
   tab: ExecutePayload
   raw: boolean
   setTab(value: ExecutePayload): void
@@ -31,25 +33,21 @@ export function renderRuneExecuteDetails(ui: UiLibrary, run: ExecuteRun, details
         onPress: details.toggleRaw,
       })
     : null
+  const text = content.available
+    ? ui.text(content.text, {
+        mono: Boolean(content.language),
+        selectable: true,
+        wrap: !content.language,
+      })
+    : ui.text('Not exposed by this host.', { color: 'text-weak' })
   const payload = ui.col(
     {
-      key: `${run.id}:${details.tab}:${details.raw}`,
-      scrollY: true,
-      scrollX: true,
       minH: 0,
       grow: 1,
       fill: 'surface-1',
       pad: 10,
     },
-    [
-      content.available
-        ? ui.text(content.text, {
-            mono: Boolean(content.language),
-            selectable: true,
-            wrap: !content.language,
-          })
-        : ui.text('Not exposed by this host.', { color: 'text-weak' }),
-    ],
+    [details.scroll.render(ui, `${run.id}:${details.tab}:${details.raw}`, [text], true)],
   )
 
   return ui.col({ gap: 8, pad: 12, h: 'full', w: 'full' }, [

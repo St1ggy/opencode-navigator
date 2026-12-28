@@ -1,5 +1,6 @@
-import { changeCodexBinding } from './codex-account-bindings'
+import { changeCodexBinding, codexBindingAccount } from './codex-account-bindings'
 import { assignGroup } from './group-assignments'
+import { preferencePresetCatalog } from './preset-catalog'
 import {
   type McpServerGroups,
   type PreferencesDocument,
@@ -18,7 +19,7 @@ import {
   parseSkillGroups,
   parseWorkspaceProfiles,
 } from './schema'
-import { changeToolbarPins } from './toolbar-pins'
+import { changeToolbarPins, parseToolbarPins } from './toolbar-pins'
 
 import type { PreferenceTarget, PreferencesUpdate } from './updates'
 
@@ -51,6 +52,15 @@ export function applyPreferencesUpdate(current: PreferencesDocument, update: Pre
   const target =
     update.target ?? (update.mcp?.scope ? targetForLegacyScope(update.mcp.scope) : { kind: 'global' as const })
   const existing = targetPreferences(current, target)
+
+  if (
+    update.expectedTrust !== undefined &&
+    update.expectedTrust !== JSON.stringify(current.user.skippedSkillConfirmations ?? [])
+  )
+    throw new Error('Trusted Skills changed. Review the saved sources again.')
+
+  if (update.expectedPresets && update.expectedPresets !== JSON.stringify(preferencePresetCatalog(current.user)))
+    throw new Error('Saved presets changed. Reload them before editing or applying again.')
 
   if (
     update.expectedScope &&
@@ -232,6 +242,14 @@ export function applyPreferencesUpdate(current: PreferencesDocument, update: Pre
     update.user?.skillGroup?.group,
   )
   const binding = update.user?.codexAccountBinding
+
+  if (
+    binding &&
+    update.expectedCodexAccount !== undefined &&
+    (codexBindingAccount(current.user.codexAccountBindings ?? {}, binding) ?? null) !== update.expectedCodexAccount
+  )
+    throw new Error('The saved Codex account changed. Review the connection again.')
+
   const legacyBindingKey =
     binding?.providerID && binding.modelID ? JSON.stringify([binding.providerID, binding.modelID]) : undefined
   const codexAccountBindings =
@@ -273,9 +291,20 @@ export function applyPreferencesUpdate(current: PreferencesDocument, update: Pre
     typeof update.user?.onboardingCompleted === 'boolean'
       ? update.user.onboardingCompleted
       : current.user.onboardingCompleted
-  const toolbarPins = update.user?.toolbarPin
+  let toolbarPins = update.user?.toolbarPin
     ? changeToolbarPins(current.user.toolbarPins, update.user.toolbarPin)
     : current.user.toolbarPins
+  const draft = update.user?.toolbarDraft
+
+  if (draft) {
+    if (update.user?.toolbarPin || draft.expected !== JSON.stringify(current.user.toolbarPins ?? []))
+      throw new Error('Toolbar changed. Reopen the manager.')
+
+    toolbarPins = parseToolbarPins(draft.pins)
+
+    if (!Array.isArray(draft.pins) || toolbarPins.length !== draft.pins.length || toolbarPins.length > 100)
+      throw new Error('Invalid toolbar draft')
+  }
 
   return {
     global: target.kind === 'global' ? scope : current.global,

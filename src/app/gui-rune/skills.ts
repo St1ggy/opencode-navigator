@@ -1,11 +1,17 @@
 import { readRuneSkills } from '../../entities/skill/rune'
 
+import { catalogData } from './catalog-response'
 import { sameRuneSession } from './route'
 
 import type { RuneSkill } from '../../entities/skill/rune'
 import type { RuneSkillsPanel } from '../../pages/navigator/rune'
 
-export function createRuneSkills(context: WindowContext, routed: () => Session | undefined) {
+export function createRuneSkills(
+  context: WindowContext,
+  routed: () => Session | undefined,
+  remember?: (session: Session, location: string) => Promise<void>,
+  trusted?: (session: Session, location: string) => Promise<boolean>,
+) {
   const { Dialog, Server, Servers, Sessions, Toast } = context.services
   const changed = context.CreateSignal()
   let version = 0
@@ -13,6 +19,7 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
   let disposed = false
   let activating = false
   let lastRoute = routed()
+  let snapshot: { target: Session; skills: RuneSkill[] } | undefined
 
   function refresh() {
     version++
@@ -25,23 +32,26 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
     if (sameRuneSession(lastRoute, next)) return
 
     lastRoute = next
+    snapshot = undefined
     epoch++
     refresh()
   })
   Server.Connected.Connect(() => {
+    snapshot = undefined
     epoch++
     refresh()
   })
-  Server.OnEvent('config.updated', { server: '*' }).Connect((event) => {
-    const session = routed()
+  for (const prefix of ['config.updated', 'skill.updated', 'mcp.'])
+    Server.OnEvent(prefix, { server: '*' }).Connect((event) => {
+      const session = routed()
 
-    if (session?.serverId === event.serverId && (!event.directory || event.directory === session.directory)) refresh()
-  })
-  Server.OnEvent('mcp.', { server: '*' }).Connect((event) => {
-    const session = routed()
+      if (!session || session.serverId !== event.serverId || (event.directory && event.directory !== session.directory))
+        return
 
-    if (session?.serverId === event.serverId && (!event.directory || event.directory === session.directory)) refresh()
-  })
+      if (prefix === 'skill.updated') epoch++
+
+      refresh()
+    })
   context.Disposing.Connect(() => {
     disposed = true
   })
@@ -51,14 +61,21 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
     const path = `/api/skill?location%5Bdirectory%5D=${Server.EncodeUri(session.directory)}`
     const options = { server: session.serverId }
     const resource = ready ? Server.Resource(path, version, false, options) : undefined
-    // A native Resource can retain its last payload while the request refreshes.
-    const skills = readRuneSkills(resource?.json?.data)
-    const writable = () => resource?.status === 'ready' && Server.IsLive() && Server.CanWrite()
+
+    if (!ready || resource?.status === 'ready') {
+      const rows = readRuneSkills(catalogData(session, resource?.json))
+
+      snapshot = rows ? { target: session, skills: rows } : undefined
+    }
+
+    const skills = snapshot && sameRuneSession(snapshot.target, session) ? snapshot.skills : undefined
+    const status = resource?.status === 'ready' && !skills ? 'error' : (resource?.status ?? 'unavailable')
+    const writable = () => status === 'ready' && Server.IsLive() && Server.CanWrite()
     const capturedEpoch = epoch
     const current = () => !disposed && capturedEpoch === epoch && sameRuneSession(session, routed())
 
     return {
-      status: resource?.status ?? 'unavailable',
+      status,
       skills,
       writable: writable() && !activating,
       refresh: () => {
@@ -70,11 +87,17 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
         activating = true
         changed.Fire()
         try {
-          const confirmed = await Dialog.ConfirmAsync({
-            title: `Activate ${skill.name}?`,
-            body: `${skill.description || 'No description'}\n\nSource: ${skill.path || 'Unavailable'}\n\nThe skill will resume the current session.`,
-            confirmLabel: 'Activate Skill',
-          })
+          const skip = skill.path && trusted && (await trusted(session, skill.path).catch(() => false))
+
+          if (!current() || !writable()) return
+
+          const confirmed =
+            skip ||
+            (await Dialog.ConfirmAsync({
+              title: `Activate ${skill.name}?`,
+              body: `${skill.description || 'No description'}\n\nSource: ${skill.path || 'Unavailable'}\n\nThe skill will resume the current session.`,
+              confirmLabel: 'Activate Skill',
+            }))
 
           if (!confirmed || !current() || !writable()) return
 
@@ -82,7 +105,8 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
 
           if (!current() || !writable()) return
 
-          const matches = fresh.ok && readRuneSkills(fresh.json?.data)?.filter((entry) => entry.id === skill.id)
+          const matches =
+            fresh.ok && readRuneSkills(catalogData(session, fresh.json))?.filter((entry) => entry.id === skill.id)
           const [match] = matches || []
 
           if (
@@ -99,6 +123,10 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
             return
           }
 
+          if (skip && skill.path && trusted && !(await trusted(session, skill.path))) return
+
+          if (!current() || !writable()) return
+
           const response = await Server.RequestAsync(
             'POST',
             `/api/experimental/session/${Server.EncodeUri(session.id)}/skill`,
@@ -106,7 +134,10 @@ export function createRuneSkills(context: WindowContext, routed: () => Session |
             options,
           )
 
-          if (!response.ok && current()) Toast.Show({ title: `Could not activate ${skill.name}`, variant: 'error' })
+          if (!current()) return
+
+          if (!response.ok) Toast.Show({ title: `Could not activate ${skill.name}`, variant: 'error' })
+          else if (skill.path) await remember?.(session, skill.path)
         } catch {
           if (current()) Toast.Show({ title: `Could not activate ${skill.name}`, variant: 'error' })
         } finally {

@@ -1,8 +1,12 @@
+import { createSubagentHistoryState } from '../../entities/subagent/snapshot'
+
 import { sameRuneSession } from './route'
+import { readRuneActiveSessions, readRuneSubagentCatalog } from './subagent-catalog'
+import { runeSubagentActivity } from './subagent-events'
+import { createRuneSubagentObservations } from './subagent-observations'
 
-import type { RuneSubagentsPanel } from '../../pages/navigator/rune'
-
-type Child = { id: string; title: string }
+import type { RuneSubagentMode, RuneSubagentsPanel } from '../../pages/navigator/rune'
+import type { RuneSubagentSession } from './subagent-catalog'
 
 const catalogEvents = new Set([
   'session.created',
@@ -10,114 +14,194 @@ const catalogEvents = new Set([
   'session.deleted',
   'session.moved',
   'session.renamed',
+  'session.metadata.updated',
 ])
 
-function readChild(value: unknown, parentID: string): Child[] {
-  if (!value || typeof value !== 'object' || !('id' in value) || typeof value.id !== 'string') return []
+function subagentState(session: Session, history: ReturnType<typeof createSubagentHistoryState>) {
+  const key = JSON.stringify([session.serverId, session.directory, session.id])
 
-  if (!('parentID' in value) || value.parentID !== parentID || !('title' in value) || typeof value.title !== 'string')
-    return []
-
-  return [{ id: value.id, title: value.title }]
+  return {
+    session,
+    catalog: new Map<string, RuneSubagentSession>(),
+    catalogLoaded: false,
+    discovered: new Set<string>(),
+    deleted: new Set<string>(),
+    mode: 'active' as RuneSubagentMode,
+    observations: createRuneSubagentObservations(history, key),
+  }
 }
 
-export function createRuneSubagents(context: WindowContext, routed: () => Session | undefined) {
+export function createRuneSubagents(
+  context: WindowContext,
+  routed: () => Session | undefined,
+  observing: (session: Session) => boolean = () => false,
+) {
   const { Server, Servers, Sessions, Tabs } = context.services
   const changed = context.CreateSignal()
+  const history = createSubagentHistoryState()
   let version = 0
   let activityVersion = 0
-  let known = new Set<string>()
-  let last = routed()
+  let state: ReturnType<typeof subagentState> | undefined
+  let disposed = false
+  let timer: TaskHandle | undefined
+  let nextRefresh = 0
+  const ready = (session: Session) =>
+    Servers.List().some((server) => server.key === session.serverId && server.state === 'ready')
 
   function refresh() {
     version++
     activityVersion++
+    nextRefresh = Date.now() + 5000
     changed.Fire()
   }
 
-  Sessions.RoutedChanged.Connect(() => {
-    const next = routed()
+  function stop() {
+    timer?.cancel()
+    timer = undefined
+  }
 
-    if (sameRuneSession(last, next)) return
-
-    last = next
-    known = new Set()
-    refresh()
-  })
-  Server.Connected.Connect(refresh)
-  Server.OnEvent('session.', { server: '*' }).Connect((event) => {
+  function sync() {
     const target = routed()
 
-    if (target?.serverId !== event.serverId) return
-
-    const child = known.has(event.data?.sessionID)
-
-    if (catalogEvents.has(event.type) && (child || event.data?.parentID === target.id)) refresh()
-    else if (child && event.type.startsWith('session.execution.')) {
-      activityVersion++
-      changed.Fire()
+    if (!sameRuneSession(state?.session, target)) {
+      stop()
+      state = target && subagentState(target, history)
+      refresh()
     }
+
+    return state
+  }
+
+  function tick(session: Session, hasActiveRuns: boolean) {
+    if (timer || !observing(session)) return
+
+    timer = task.delay(hasActiveRuns ? 1 : 5, () => {
+      timer = undefined
+
+      if (disposed || !sameRuneSession(session, routed()) || !observing(session)) return
+
+      if (Date.now() >= nextRefresh) refresh()
+      else changed.Fire()
+    })
+  }
+
+  Sessions.RoutedChanged.Connect(sync)
+  Server.Connected.Connect(() => {
+    state?.observations.reconnect()
+    refresh()
+  })
+  context.Disposing.Connect(() => {
+    disposed = true
+    stop()
+  })
+
+  Server.OnEvent('session.', { server: '*' }).Connect((event) => {
+    const current = state
+    const id: unknown = event.data?.sessionID
+
+    if (!current || typeof id !== 'string' || event.serverId !== current.session.serverId) return
+
+    const child = current.catalog.get(id)
+    const cached = Sessions.Get(id, current.session.serverId)
+    const belongs =
+      child !== undefined ||
+      current.discovered.has(id) ||
+      cached?.parentId === current.session.id ||
+      event.data?.parentID === current.session.id
+
+    if (!belongs || current.deleted.has(id)) return
+
+    if (catalogEvents.has(event.type)) {
+      if (event.type === 'session.deleted') {
+        current.deleted.add(id)
+        current.discovered.delete(id)
+        current.catalog.delete(id)
+        current.observations.remove(id)
+      } else current.discovered.add(id)
+
+      refresh()
+
+      return
+    }
+
+    const directory = child?.directory ?? cached?.directory ?? current.session.directory
+
+    if (event.directory && event.directory !== directory) return
+
+    const activity = runeSubagentActivity(event)
+
+    if (!activity) return
+
+    current.observations.receive(id, activity, Date.now())
+
+    if (activity.started || activity.status.type === 'idle') version++
+
+    activityVersion++
+    stop()
+    changed.Fire()
   })
 
   return function subagentsPanel(session: Session): RuneSubagentsPanel {
-    const ready = Servers.List().some((server) => server.key === session.serverId && server.state === 'ready')
+    const current = state ?? sync()
+    const now = Date.now()
+    const isCurrent = () => !disposed && state === current && sameRuneSession(session, routed())
     const actions = {
+      now,
+      mode: current?.mode ?? ('active' as const),
+      setMode: (mode: RuneSubagentMode) => {
+        if (!current || !isCurrent()) return
+
+        current.mode = mode
+        changed.Fire()
+      },
       refresh: () => {
-        if (sameRuneSession(session, routed())) refresh()
+        if (isCurrent()) refresh()
       },
       open: (id: string) => {
-        if (sameRuneSession(session, routed())) Tabs.Open({ server: session.serverId, sessionId: id })
+        if (isCurrent() && current?.catalog.has(id) && ready(session))
+          Tabs.Open({ server: session.serverId, sessionId: id })
       },
     }
 
-    if (!ready) return { ...actions, status: 'unavailable', rows: [] }
+    if (!current || !isCurrent() || !ready(session)) return { ...actions, status: 'unavailable', rows: [] }
 
-    const options = { server: session.serverId }
-    const rows = new Map<string, Child>()
-    const cursors = new Set<string>()
-    let query = `parentID=${Server.EncodeUri(session.id)}`
+    const catalog = readRuneSubagentCatalog(Server, session, version)
 
-    for (;;) {
-      const page = Server.Resource(`/api/session?limit=100&${query}`, version, false, options)
+    if (catalog.rows) {
+      for (const id of current.deleted) catalog.rows.delete(id)
 
-      if (page.status !== 'ready') return { ...actions, status: page.status, rows: [] }
-
-      if (!Array.isArray(page.json?.data)) return { ...actions, status: 'error', rows: [] }
-
-      const entries: unknown[] = page.json.data
-      const children = entries.flatMap((item) => readChild(item, session.id))
-
-      for (const child of children) {
-        rows.set(child.id, child)
-      }
-
-      const cursor: unknown = page.json?.cursor?.next
-
-      if (typeof cursor !== 'string' || !cursor) break
-
-      if (cursors.has(cursor)) return { ...actions, status: 'error', rows: [] }
-
-      cursors.add(cursor)
-      query = `cursor=${Server.EncodeUri(cursor)}`
+      current.catalog = catalog.rows
+      current.catalogLoaded = true
     }
 
-    known = new Set(rows.keys())
+    const activity =
+      current.catalog.size > 0
+        ? Server.Resource('/api/session/active', activityVersion, false, { server: session.serverId })
+        : undefined
+    const active = activity?.status === 'ready' ? readRuneActiveSessions(activity.json?.data) : undefined
+    const rows = [...current.catalog.values()].map((child) => {
+      const cached = Sessions.Get(child.id, session.serverId)
+      const status = current.observations.read(child, active, now, catalog.rows !== undefined)
 
-    const activity = rows.size > 0 ? Server.Resource('/api/session/active', activityVersion, false, options) : undefined
-    const running: unknown = activity?.status === 'ready' ? activity.json?.data : undefined
+      return {
+        session: { ...child, title: cached?.title || child.title },
+        status: status ?? ({ type: 'idle' } as const),
+        statusUnknown: status === undefined,
+        run: current.observations.run(child.id),
+        outcome: current.observations.outcome(child.id),
+      }
+    })
+
+    tick(
+      session,
+      rows.some((row) => row.run && row.run.finishedAt === undefined),
+    )
 
     return {
       ...actions,
-      status: 'ready',
-      rows: [...rows.values()].map((child) => {
-        const cached = Sessions.Get(child.id, session.serverId)
-
-        return {
-          ...child,
-          title: cached?.title || child.title,
-          busy: running && typeof running === 'object' ? Object.hasOwn(running, child.id) : cached?.busy,
-        }
-      }),
+      status: catalog.status === 'loading' && current.catalogLoaded ? 'ready' : catalog.status,
+      activityError: activity?.status === 'error' || (activity?.status === 'ready' && !active),
+      rows,
     }
   }
 }

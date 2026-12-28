@@ -1,5 +1,6 @@
 import { createMemo, createSignal } from 'solid-js'
 
+import { selectedSearchResult } from './ranking'
 import { SEARCH_GROUPS, searchResults } from './search-engine'
 
 import type { SearchGroup, SearchResult } from './search-engine'
@@ -10,7 +11,7 @@ export function createSearchViewState(candidates: () => readonly SearchResult[])
   const [selection, setSelection] = createSignal<Partial<Record<SearchGroup, string>>>({})
   const results = createMemo(() => searchResults(candidates(), query()))
   const rows = createMemo(() => results().filter((item) => item.group === group()))
-  const selected = () => rows().find((item) => item.id === selection()[group()])?.id ?? rows()[0]?.id
+  const selected = () => selectedSearchResult(rows(), selection()[group()])?.id
 
   return {
     query,

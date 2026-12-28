@@ -52,70 +52,278 @@ session panel and Settings page. It provides individual MCP connection actions,
 read-only Todo and its legacy archive, direct Subagent discovery, Skill review
 and activation, read-only Code Mode activity, Search Everything, and a subset
 of Quick Actions. It is built outside the main npm package and attached to the
-same GitHub Release. The `--fixture native` smoke extracts the archive as a
-local plugin directory. The regular package retains the Electron GUI export.
+  same GitHub Release. The `--fixture native` smoke extracts the archive as a
+  local plugin directory. The regular package retains the Electron GUI export.
 
+- The session title and actions stay above the scrolling sections. Rune uses
+  the shared default order and expansion; section disclosure is window-local
+  and follows the panel into Float. The native Collapsible's trigger covers
+  only its label and icons, so Navigator uses a focusable pressable host row
+  for the whole heading beside the separate section actions.
+- Subagents, Skills, Quick Actions, and MCP have native sidebar filters.
+  Their queries belong to the routed session and server. Filtering a section
+  does not restrict Search Everything, and Skill descriptions remain
+  searchable without taking up space in the row.
 - Rune loads the GUI from the local sidecar. Catalog reads and MCP mutations
   target the server that owns the routed session, even when two servers expose
-  identical directory and MCP names. Only the `server-write` capability is
-  requested. MCP connection state is read back from OpenCode.
+  identical directory and MCP names. MCP connection mutations use `server-write`
+  and read the connection state back from OpenCode.
+- Skill and MCP responses that include a location must match the requested
+  directory. This check also applies to Skill trust, activation, MCP switches
+  and group or preset readback. Rune keeps the last verified Skill rows during
+  a transient refresh failure on the same route, with activation disabled.
+  A foreign catalog clears the rows. A matching `skill.updated` event refreshes
+  the catalog and invalidates outstanding Skill confirmations.
 - Todo uses the public message cursor and staged revert boundary. Only completed
   `todowrite` results affect the list. The legacy archive calls the existing
-  read-only RPC on the session's server. Rune does not yet include the
-  configuration preview for enabling Todo.
-- Direct Subagent discovery follows the public `parentID` cursor. Known-session
-  projections provide titles and activity when available; the native active
-  session endpoint also covers children the window has not opened. A
-  grandchild belongs to its own parent.
+  read-only RPC on the session's server. Background message refreshes retain
+  the last complete Todo view for the same route and revert boundary; task
+  history reads validate the session ID and staged boundary before reading
+  messages. A changed boundary invalidates retained tasks even when the
+  window missed the revert event. Malformed boundaries fail closed. Task
+  status uses fixed-size host icons. Text search and status tabs compose and
+  reset when the routed session changes. Rune previews the Todo source and
+  copies the setting after confirmation; users still edit the file manually.
+- Direct Subagent discovery follows the public `parentID` cursor. The selected
+  server's active-session snapshot covers children the window has never opened.
+  Active, Recent, and Errors use the same observed run history as Electron.
+  Execution and retry events update rows immediately; periodic reads and manual
+  refresh retain the last complete catalog. Public start and finish timestamps
+  are used when available. If a running session has no known start, the
+  displayed duration is time observed so far. A failed or missing activity
+  read cannot finish a run. History is scoped by server, directory, and parent;
+  grandchildren remain under their own parent. Search Everything still uses
+  the full direct-child catalog independently of the selected sidebar tab.
 - Skill activation requires confirmation on every use. The selected server's
   unique Skill ID and source are re-read after confirmation, and a session or
   connection change cancels the action. A refresh can retain the host's cached
   rows while their activation controls wait for the catalog to become ready.
+  Skill lists use single-line names; the review shows the full description
+  and source.
 - Limits reads the active composer's model through the existing
   `opencode-navigator.quotas/read` RPC on the session's server and directory.
-  Refresh is explicit; the visible reset countdown only updates presentation.
+  Opening the panel or selecting a different model schedules one cached read
+  for the selected target once the active host catalog confirms the provider
+  and model pair. Refresh forces a new read; the visible reset countdown only
+  updates presentation.
   An observed model, session, server, or relevant credential change invalidates the
   existing result. A missing RPC and a failed request have distinct states.
   The published Composer API does not expose a model-change signal or account
   identity. This path does not use a local Codex account for a remote session.
 - Search Everything uses the same fuzzy ranking as TUI and Electron. The
   shared query spans Skills, Subagents, MCP, and Actions. Skill review and
-  MCP connection changes keep the search open. The action list reuses the
-  Navigator allowlist; the Rune adapter can open a draft on the selected server
-  and navigate the public timeline's reported turns. Other actions show an
-  unavailable reason in search. Independent scroll restoration is still
-  unavailable: in the packaged 2.6.6 host, switching back after scrolling two
-  populated tabs lost the previous offset. The `ui.virtualList` probe opened a
-  filtered long list at its last rows even with a first-row target. Keep the
-  existing native list until the replacement preserves first-open navigation
-  as well as tab restoration.
+  MCP connection changes keep the search open. Native tabs show query-aware
+  counts when a catalog is known. Up and Down in the query select a result;
+  Enter runs its primary action when available. The query, tab, and per-tab
+  selection survive reopening the dialog in the same routed session.
+  The action list reuses the
+  Navigator allowlist. It can open a draft on the selected server, navigate
+  the public timeline's reported turns, and open the host's General settings
+  for permissions. Rune's native command bridge also permits session search,
+  the fork picker, previous/next message and Compact on 2.6.7. Navigator
+  checks the active route before dispatch and requires a user message and a
+  writable server for fork and Compact; Compact also requires a root session.
+  The packaged Rune test dispatches Compact from Search Everything and checks
+  for exactly one POST to the selected remote session. The fixture returns
+  HTTP 409 before inference, so it does not verify a generated summary.
+  Older hosts that reject built-in commands report that
+  the action is unavailable. The same bridge does not permit the native
+  session export command; the public Save As API requires the separate
+  `workspace-write` capability. Rune offers a separate text-only export
+  using `App.WriteDataFileAsync` with `temp: true`. Export and clipboard
+  actions require confirmation and read the selected server's message pages
+  with staged revert filtering. They stop on route or message changes,
+  incomplete history, repeated cursors, or the 50-page / 1,000,000-character
+  safety limits. The temporary file is local even for remote sessions.
+- Search Everything and Execute details keep one keyed native container per
+  scrolled view within the open dialog. Removing the container loses its offset
+  after scrolling another tab on Rune 2.6.7. Inactive containers collapse to
+  zero size and contain only an empty frame sized from the last native
+  `onScroll` range. Only the active view renders text and controls. Clear
+  those ranges when the dialog closes or its target changes. Revisit this
+  workaround when native containers accept an explicit scroll offset.
 - Code Mode reads public `execute` tool states from the same message pages and
   staged-revert boundary as Todo. Details show the code, full execute parameters,
   response, and error where exposed. Static source references are labeled
-  `In code`; they are not nested MCP execution records. Rune currently places
-  activity in its own section. Changing routing still requires the existing
+  `In code`; they are not nested MCP execution records. Active includes running
+  and streaming runs; Recent includes completed and failed runs. Each count
+  covers the loaded history, with five rows initially visible. Show more
+  expands the current list; Load older activity reads another message page.
+  Changing routing still requires the existing
   configuration preview and write path on the supported TUI or Electron hosts.
-- The Rune build does not yet share the Electron/TUI private preferences file
-  and lock. Its native Store does not expose that file, and server RPC handlers
-  cannot identify a trusted local GUI caller. Private scoped settings, grouped
-  MCP controls, Skill bookmarks, and Code Mode placement depend on that boundary.
-- Rune's local workspace file service does not provide equivalent selected-server
-  and global configuration sources or the write preconditions used by Navigator's
-  guarded JSONC previews. Todo enablement and Code Mode routing retain the
-  existing preview flows on the supported TUI and Electron hosts.
-- The selected-server quota RPC does not expose Codex Banked Resets discovery
-  or redemption. Automatic refresh, local account binding, and Banked Resets
-  are unavailable in Rune until the shared account and preference contracts
-  can be preserved.
+- Rune uses a bundled local Node helper for the shared Electron/TUI preference
+  document and lock. The helper is staged only in the plugin's data directory
+  and runs without a shell through the host's `process` capability. It reads
+  and updates specific Navigator preferences rather than exposing the full
+  document to the GUI or the server. Missing Node or denied process access
+  leaves the rest of the panel usable and reports the failure in the settings
+  action that needs the helper.
+- Existing layout and MCP presets and their links use that shared document.
+  Layout application updates the live workspace layout; MCP application
+  re-reads the exact selected server before and after the operation. Rune can
+  persist MCP preset states in Global or local Worktree scope. On local
+  activation it restores remembered connection states, with Worktree settings
+  taking precedence over Global settings. Both Electron `ServerRef.id` and Rune
+  `ServerInfo.key` identify contributed servers as `plugin:id`. For simple
+  identifiers Navigator uses Electron's exact JSON pair of server key and
+  directory. An address key must be an HTTP(S) origin with an ASCII hostname,
+  IPv4 address or bracketed canonical IPv6 literal and optional port.
+  `Servers.Endpoint` must return the exact
+  key and URL and `sameMachine: false`. Never derive an identity by removing
+  credentials, query strings, paths or fragments. Unverified addresses, bare
+  host:port pairs, zone identifiers and alternate IPv6 spellings stay temporary.
+  The packaged Rune fixture supports `NAVIGATOR_RUNE_IPV6=1` and
+  `NAVIGATOR_RUNE_TLS=1` together. With TLS it checks rejection of an untrusted
+  issuer before adding a trusted loopback origin in the isolated profile.
+  The adapter rechecks the
+  active remote scope before launching a helper write.
+  Saving or restoring remote MCP connections requires explicit
+  Worktree opt-in. Only that Worktree's states can be restored; Global states
+  never initiate remote connections. The helper checks the Worktree revision
+  under the shared lock. Project profile creation and explicit replacement
+  use the existing `opencode-navigator.profiles` preview/save RPC on the
+  selected server, with a separate save after the exact
+  `.opencode/navigator.json` preview.
+- Rune Settings can copy the selected scope's effective layout, desired MCP
+  states, toolbar overflow and Code Mode placement. Import parses the portable format, lists
+  skipped fields, and saves only the confirmed settings under the shared lock.
+  Personal catalog data stays out of portable output. Search Everything uses the
+  shared Skill and MCP group names, existing bookmarks, and scoped Quick
+  Action order. Bookmark actions keep the current search open.
+- Rune Settings manages private MCP group assignments by exact server name
+  and Skill assignments by exact source path through the same local helper.
+  Configured MCP groups are defaults; clearing a private assignment reveals
+  the configured group where one exists. A sidebar group switch uses the
+  full bucket and the selected server's live readback, even while the sidebar
+  filter hides some members. Retry keeps the original direction and targets
+  only members whose requested state was not confirmed. Local group changes
+  follow the same Worktree persistence policy as individual connections.
+  Sections settings save visibility, initial expansion, ordering and row limits
+  together for Global or an available Worktree. A limit of zero shows all rows.
+  With no explicit limit, Code Mode initially shows five runs per tab.
+  Todo and Subagents limit rows after filtering and keep full progress and
+  tab counts. Subagent history still retains ten recent entries.
+  MCP, Skills, and Quick Actions apply scoped item limits after sidebar
+  filtering and sorting. Search Everything still reads the complete catalogs;
+  group switches also include members hidden by an item limit.
+- Rune Settings uses seven native tabs. The tab IDs are namespaced so the
+  MCP category and the Inside MCP placement in a modal have distinct keys.
+  A public frame around the tabs handles Left, Right, Home and End only
+  inside that navigation area. Layout can save the selected scope's effective
+  layout or reload shared preferences and clear temporary overrides. Separate
+  confirmed resets clear layout, shared behavior or remembered MCP states
+  under the scope revision guard. Resetting Skill confirmations checks the
+  exact user-wide list under the same lock.
+  Skills can skip activation review only for a trusted absolute source path
+  on the app-owned local server with a same-machine endpoint. Navigator checks
+  trust again after refreshing the Skill source and before activation.
+  About reads the bundled changelog without updating startup history.
+- The first visible Rune panel claims onboarding and the running version
+  under the shared preference lock. About can reopen the seven-page guide
+  and draft a public Bug report. Direct submission requires an explicit
+  review and a second GitHub CLI readiness check. The browser path works
+  without CLI authentication. Reports contain only the editable fields.
+  Rune 2.6.7 rejects external URLs over 2048 bytes and encoded control
+  characters, including line breaks. Navigator opens the shorter form URL
+  and copies omitted fields for manual paste. Packaged checks use Rune's
+  rooted `HARNESS_OPEN_EXTERNAL_LOG` to verify the exact external URL or
+  reveal path without launching a browser or file manager.
+- Rune uses the same private toolbar pins and appearance rules as Electron.
+  Settings saves the whole draft under the lock after checking the original
+  pins. Overflow follows the selected scope. The native button has one icon
+  slot, so a pressable row groups multiple icons into one focus target.
+  Rune uses the panel width and bounded button widths; it does not expose
+  Electron's DOM text measurements.
+- Rune Section and Quick Action settings use separate Global and Worktree drafts.
+  Save writes the selected scope through the shared preference lock and
+  checks the saved scope before changing it. The order editor uses the host's
+  drag source and drop target, with an independent keyboard control and
+  announcements. Sidebar visibility does not hide an action from Search
+  Everything, and favorites retain their leading bucket in both views.
+- Rune uses the same Code Mode placement preference as Electron and TUI.
+  Configured defaults are applied before saved Global and Worktree
+  settings. The activity has one disclosure and uses the same selected-session
+  history in either placement. When nested, it follows MCP disclosure without
+  depending on the MCP text filter. The MCP startup placeholder covers only
+  the catalog so the nested activity remains available during discovery.
+  Changing placement does not change routing.
+- Rune reads ordered configuration documents on the selected server through
+  `GET /api/config`. MCP rows show configured Direct or Code Mode routing
+  independently of connection status. Todo guidance reflects the document
+  setting only: a launch flag may also enable the tool. Existing task history
+  remains visible. **Todo setup** offers eligible sources in precedence order,
+  shows the selected server, directory, file and manual change, and rechecks
+  the target before copying only the Todo setting. The MCP routing review
+  likewise checks the defining document and effective mode again before
+  copying only the opposite `codemode` field. No file is written.
+  The guarded JSONC flows also need to preserve the source
+  file bytes. The selected-server `Server.RequestAsync` bridge serializes
+  request bodies as JSON, but the OpenCode file-write endpoint takes a raw
+  byte body. The workspace file service reads within the active workspace
+  and does not provide the equivalent selected-server write. Todo enablement
+  and Code Mode routing retain the existing TUI and Electron preview flows.
+- Rune uses noninteractive native controls to size placeholders for initially
+  expanded sections awaiting data. The initial layout includes saved Worktree
+  sections even when preferences arrive after the first frame. Manual disclosure
+  ends the placeholder for that section. Quick Actions is synchronous.
+  Todo uses the same native tabs for its filters and disabled loading controls.
+  When setup is known to be available, the mask reserves the setup hint and
+  both actions. Packaged tests compare these controls in the drawer and panel
+  against the empty history layout, without assuming how many tasks will load.
+  Refresh, a later disclosure and Float/Dock
+  do not restart them. The public UI contract does not expose child rectangles
+  for restoring the previous window's precise row geometry. Navigator does
+  not invent task counts or quota values while the first read is pending.
+- Rune Settings saves the Limits interval and MCP connection persistence
+  in Global or Worktree preferences. The interval defaults to five
+  minutes, with a one-minute minimum. Recurring reads require separate
+  opt-in for the current session and a visible panel with a ready snapshot.
+  Changing sessions or reconnecting clears the opt-in. After a read failure,
+  use Refresh to retry.
+- For an eligible ChatGPT OAuth connection, the quota RPC checks the session
+  directory and exposes the active connection ID, method, canonical provider
+  and optional host account ID. It never returns tokens or private account
+  bindings. Rune requires `local` and `Servers.Endpoint('local').sameMachine`,
+  then checks the endpoint and selected connection again after the local read.
+  The Node helper uses Electron's Codex app-server client, quota adapter and
+  private connection binding. An absent host account ID requires a saved or
+  explicitly confirmed binding. A different CLI account cannot supply values.
+  After separate review and confirmation, the local helper checks eligibility
+  and asks the Rune window to verify the selected session, server endpoint and
+  active connection over the supervised process pipes. Only then can it persist
+  the private attempt and submit a reset. An uncertain reply retains the key
+  for explicit reconciliation even when no credits remain.
+  A credential change clears old values immediately. Rune waits for a quiet
+  half-second after the associated catalog events before reading the visible
+  selection again. Catalog events can carry their directory in
+  `data.eventLocation.directory`; events from other directories are ignored.
+  Older server builds without verified connection metadata retain the
+  selected-server availability message.
 - Execute payloads use native scroll containers with selectable text and full
-  payload access. Rune 2.6.6 retained a response offset across a tab visit in
-  which the other view was not scrolled, but resetting occurred after scrolling
-  both views. `Layout.ScrollGet` and `ScrollSet` store numeric values without
+  payload access. Code, Response, Error and their full JSON views have
+  separate keys. `Layout.ScrollGet` and `ScrollSet` store numeric values without
   setting a native container's offset.
 - Float uses the `window.overlay` viewport dimensions and the host's semantic
   palette. Rune 2.6.0 and 2.6.3 lack those dimensions, so they use the native
   panel and narrow drawer. Rune 2.6.6 exposes the dimensions and stacks overlays
   below modals. The adapter checks the viewport rather than the host version.
+  Settings → Behavior also offers Float, Dock and position reset. The panel
+  and overlay use separate native roots. On transfer, Navigator uses a
+  viewport-height column with the actual sections and a temporary spacer
+  equal to the last measured scroll offset. Native `stickBottom` aligns the
+  new viewport, then Navigator releases the temporary range on scroll
+  acknowledgement or after a bounded fallback. The destination can clamp
+  the offset for shorter content. Changing sessions clears the measurement.
+  The public layout contract also lacks measured child rectangles for the
+  geometry-matched startup placeholders used in Electron.
+- The Rune plugin updater is restricted to bundled callers and package
+  targets. It cannot verify and replace Navigator's separate GUI archive.
+  About runs `gh release view` only on request, checking stable tag, canonical
+  release URL and one uploaded, nonempty Rune asset matching the version.
+  It repeats the check before offering to open the release page. This is a
+  metadata check only; it does not download, verify or install archive bytes.
+  Keep the original installation method until an archive update path can
+  verify the release, preserve trust and recover the previous version.
 
 | Capability | Published Electron Desktop contract | Navigator integration constraint |
 | --- | --- | --- |
@@ -374,3 +582,11 @@ renderer/FFI support. CI and package verification use Node 26.15.1.
   through an explicitly spawned stdio runtime. It keeps temporary runtime data
   in an isolated directory and disables automatic login. The model catalog
   and quota requests continue to carry the selected host connection's token.
+  The pinned SDK returns `quotaSnapshots`. Compatibility with newer `meters`
+  responses is covered by synthetic tests only.
+- Electron reads `client.experimental.usage.limits` from the selected session.
+  Rune requests `/api/experimental/usage/limits` with the selected directory.
+  Both validate the returned location and workspace before projecting budgets.
+- Chutes and Ollama Cloud subscription windows use the active connection scope
+  when the provider supplies no account ID. Hugging Face Hub credit reads
+  recheck the selected billing destination before accepting a response.
