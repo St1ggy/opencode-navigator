@@ -231,4 +231,16 @@ test('Rune Todo rows render a distinct native status icon in a fixed slot', () =
   expect(icons).toHaveLength(4)
   expect(new Set(icons.map((icon) => icon.name)).size).toBe(4)
   expect(completed.runs[0].strike).toBe(true)
+  for (const [name, tone] of [
+    ['status', 'info'],
+    ['clock', 'warning'],
+    ['circle-check', 'success'],
+    ['circle-ban-sign', 'danger'],
+  ]) {
+    const icon = icons.find((item) => item.name === name)
+    const row = descendants(tree, 'row').find((item) => item.children.includes(icon))
+
+    expect(icon.props.color).toBe(`status-${tone}`)
+    expect(row.props.fill).toBe(`status-${tone}-bg`)
+  }
 })
