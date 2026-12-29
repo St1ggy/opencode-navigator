@@ -21,16 +21,36 @@ export async function presentationInteractions(page, command) {
         quotaColor: getComputedStyle(meters[0].firstElementChild).backgroundColor,
         timeColor: getComputedStyle(meters[1].firstElementChild).backgroundColor,
         bounded: meters.every((meter) => meter.getBoundingClientRect().width <= 301),
-        paired: Math.abs(timeBox.top - quotaBox.bottom) <= 2,
+        paired:
+          timeBox.top === quotaBox.top &&
+          timeBox.left === quotaBox.left &&
+          timeBox.height === 14 &&
+          quotaBox.height === 14 &&
+          timeBox.width === quotaBox.width &&
+          meters.every(
+            (meter) =>
+              Math.abs(
+                meter.firstElementChild.getBoundingClientRect().width -
+                  (quotaBox.width * Number(meter.getAttribute('aria-valuenow'))) / 100,
+              ) < 1,
+          ),
+        opacity: meters.map((meter) => getComputedStyle(meter).opacity).join(','),
         sharedRounding:
-          getComputedStyle(scales).borderRadius === '4px' &&
+          getComputedStyle(scales).borderRadius === '7px' &&
           getComputedStyle(scales).overflow === 'hidden' &&
           meters.every((meter) => getComputedStyle(meter).borderRadius === '0px'),
-        iconOnly: labels.every(
-          (label) => label.children.length === 2 && !/Synthetic|Reset|Codex/u.test(label.textContent),
-        ),
+        legend:
+          labels.length === 2 &&
+          labels.every(
+            (label, index) =>
+              label.textContent.startsWith(['Quota', 'Time'][index]) &&
+              getComputedStyle(label.querySelector('svg')).color ===
+                getComputedStyle(meters[index].firstElementChild).backgroundColor,
+          ),
         labelOrder:
-          labels[0].getBoundingClientRect().bottom < quotaBox.top &&
+          labels[0].getBoundingClientRect().top > quotaBox.bottom &&
+          labels[0].getBoundingClientRect().right < labels[1].getBoundingClientRect().left &&
+          labels[0].getBoundingClientRect().top === labels[1].getBoundingClientRect().top &&
           labels[1].getBoundingClientRect().top > timeBox.bottom,
       }
     }),
@@ -41,12 +61,14 @@ export async function presentationInteractions(page, command) {
     states.some(
       (state) =>
         state.time !== '81' ||
-        state.timeColor !== 'rgb(66, 165, 245)' ||
+        state.opacity !== '0.65,0.55' ||
+        state.timeColor === state.quotaColor ||
+        state.timeColor !== states[0].timeColor ||
         !state.bounded ||
         !state.paired ||
         !state.labelOrder ||
         !state.sharedRounding ||
-        !state.iconOnly,
+        !state.legend,
     ) ||
     new Set(states.map((state) => state.quotaColor)).size !== 4
   )
@@ -74,7 +96,7 @@ export async function presentationInteractions(page, command) {
   await reset.getByText(/^Resets /u).waitFor()
 
   await quotas.getByRole('button', { name: 'Close', exact: true }).last().click()
-  console.log('Two quota/period scales, blue period fill and four pace colors passed.')
+  console.log('Shared translucent quota/period track and four pace colors passed.')
   await command('Synthetic Todo states')
   const tasks = page.getByRole('dialog').last()
   const rows = await tasks.locator('[data-navigator-todo-row]').evaluateAll((nodes) =>

@@ -904,13 +904,13 @@ test('compact Limits puts actions in the header and keeps remaining value, scale
     expect(lines[header + 3]).toContain('·')
     expect(lines[header + 3]).toContain('high')
     expect(lines[remaining]).not.toContain('Quota remaining')
-    expect(lines[remaining + 4]).toContain('Reset in')
+    expect(lines[remaining + 1]).toContain('Reset in')
     expect(color(remaining, lines[remaining].indexOf('0%')).equals(RGBA.fromHex('#ffffff'))).toBe(true)
     expect(
-      color(remaining + 1, lines[remaining + 1].indexOf('---')).equals(subtleLineColor('#111111', '#555555')),
+      color(remaining - 1, lines[remaining - 1].indexOf('---')).equals(subtleLineColor('#111111', '#555555')),
     ).toBe(true)
-    expect(lines[remaining + 1]).not.toMatch(/[│|]/)
-    expect(color(remaining + 4, lines[remaining + 4].indexOf('Reset')).equals(RGBA.fromHex('#ffffff'))).toBe(true)
+    expect(lines[remaining - 1]).not.toMatch(/[│|]/)
+    expect(color(remaining + 1, lines[remaining + 1].indexOf('Reset')).equals(RGBA.fromHex('#ffffff'))).toBe(true)
     expect(h.captureCharFrame()).not.toContain('Unlink Codex')
     expect(h.captureCharFrame()).toContain('OpenAI · Updated ')
     const refresh = h.renderer.root.findDescendantById('opencode-navigator.limits.refresh') as BoxRenderable
@@ -1052,10 +1052,10 @@ test('Limits fills its sidebar content area without painting into the surroundin
     const right = root.screenX + root.width - 2
 
     expect(Bun.stringWidth(lines[row].trimEnd())).toBe(right)
-    expect(lines[row + 4]).toContain('Reset in')
+    expect(lines[row + 1]).toContain('Reset in')
     expect(lines[row]).not.toContain('Account')
-    expect(lines[row + 1].slice(right).trim()).toBe('')
-    expect(Bun.stringWidth(lines[row + 1].trimEnd())).toBe(right)
+    expect(lines[row - 1].slice(right).trim()).toBe('')
+    expect(Bun.stringWidth(lines[row - 1].trimEnd())).toBe(right)
     expect(h.captureCharFrame()).not.toContain('1w')
   } finally {
     h.destroy()

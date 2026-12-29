@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.3] - 2026-12-29
+
+- Compare remaining quota and time on one taller bar in Rune, Electron and the terminal. The two translucent layers start at the same edge and follow the active theme.
+- Read both percentages in the legend below the bar. The gauge changes color with your usage pace, and the blue clock marks time remaining. The legend wraps in narrow panels.
+
 ## [1.4.2] - 2026-12-29
 
 - Install Navigator for the local OpenCode V2 terminal, server and Rune Desktop with one command. The installer checks the Rune download, backs up configuration files and keeps the previous archive.

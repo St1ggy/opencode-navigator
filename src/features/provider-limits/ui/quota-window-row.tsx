@@ -3,7 +3,6 @@ import { Show, createSignal, untrack } from 'solid-js'
 import { useIcons } from '../../../shared/ui'
 import { quotaPresentation } from '../model/quota-presentation'
 
-import { quotaColors } from './quota-colors'
 import { QuotaMeter } from './quota-meter'
 
 import type { QuotaWindow } from '../../../entities/provider-limit'
@@ -53,30 +52,16 @@ export function QuotaWindowRow(props: {
       onActivate: toggle,
     }),
   )
-  const color = () => {
-    const pace = view().pace
-
-    return pace === 'normal' ? props.api.theme.current.textMuted : quotaColors[pace]
-  }
 
   return (
-    <box width="100%" minWidth={0} flexShrink={1} height={5} overflow="hidden">
+    <box width="100%" minWidth={0} flexShrink={1} overflow="hidden">
       <QuotaMeter
         api={props.api}
-        label={icons.icon('quota')}
-        value={view().compactValue}
         ratio={view().ratio}
-        color={color()}
-        labelAbove
-        cap="top"
-      />
-      <QuotaMeter
-        api={props.api}
-        label={icons.icon('clock')}
-        value={view().period.ratio === undefined ? 'Unknown' : view().period.detail}
-        ratio={view().period.ratio}
-        color={quotaColors.blue}
-        cap="bottom"
+        period={view().period.ratio}
+        pace={view().pace}
+        value={view().compactValue}
+        timeValue={view().period.ratio === undefined ? 'Unknown' : view().period.detail}
       />
       <Show
         when={resetControl}
