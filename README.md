@@ -327,13 +327,13 @@ should contain `plugin.toml`, `init.js`, and `package.json`.
 
 In the global `opencode.json` used by the local Desktop server, keep the regular
 Navigator package for the server and RPC, and add the absolute path to the
-extracted Rune directory. For example, for release 1.4.2:
+extracted Rune directory. For example, for release 1.4.3:
 
 ```jsonc
 {
   "plugins": [
-    { "package": "opencode-navigator@1.4.2" },
-    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.2" }
+    { "package": "opencode-navigator@1.4.3" },
+    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.3" }
   ]
 }
 ```
@@ -830,16 +830,18 @@ worktree scope. Hiding or collapsing it does not stop background refreshes, and
 does not grant permission to spend a reset credit. **Focus Limits** is also
 available from the command palette.
 
-Each quota window shows two scales: quota remaining and a blue time-remaining
-scale. The quota scale keeps its normal theme color while quota remaining is at
+Each quota window shows one bar with two translucent layers. Blue shows the
+remaining time. The quota layer starts at the same edge and blends with blue
+where the two overlap. It keeps its normal theme color while quota remaining is at
 least the remaining share of the period. It turns yellow below that pace, orange
 at a 15-percentage-point deficit, and red at 30 points. This comparison is a pace
 indicator, not a forecast. It requires a provider-supplied reset time and window
 duration; missing duration is shown as unknown rather than inferred from a label.
 The provider name precedes the update time, separated by a dot. Each window has
-only a quota icon and value above the scales, and a clock icon and period value
-below. The two scales share one outer rounding contour instead of separate
-capsules; terminal Text mode keeps plain ASCII lines. Reset information appears
+one taller bar with a legend underneath. The gauge beside **Quota** follows
+the current pace color. The blue clock beside **Time** shows the remaining
+share of the period. Desktop clips both layers to one rounded track. In the terminal, the
+colors blend in each cell, including in ASCII Text mode. Reset information appears
 on its own following row. Activate that swap-icon row to alternate between the relative countdown
 and absolute reset date/time; use Enter on the focused TUI row or Enter/Space on
 the Desktop button. Changing the display does not refresh the provider. The
@@ -877,17 +879,13 @@ bindings are reused; conflicting bindings remain isolated until a deliberate rel
 Limits starts with **[Provider name] Model name · variant**. Activate the model or
 variant with the mouse or keyboard to open OpenCode's native selector. Quota
 windows have one blank row between them, without a vertical guide or gutter.
-Each window uses two compact rows: a full-width adaptive
-thin-line scale, then muted reset time on the left and remaining headroom aligned
-to the right. The remaining value keeps its own space; long reset text is clipped.
-Both rows stay within the sidebar's padding when it resizes.
-
-The filled part of each scale uses muted text; the unfilled part uses the much
-quieter, theme-derived sidebar-divider tone. Reset time and remaining values keep
-their readable colors in both icon modes and when the theme changes.
+The terminal shows the same legend below the bar and stacks the entries
+when the panel is narrow.
+The empty part uses the sidebar divider tone. Long reset text is clipped
+inside the sidebar padding when the panel resizes.
 
 Healthy views omit account IDs, technical scope/window-duration suffixes, source
-explanations, and update timestamps. Account scope and native window durations remain in the data model;
+explanations. Account scope and native window durations remain in the data model;
 durations describe provider quota windows, not time remaining until reset. Balances retain their native
 currency or point unit; a missing total does not become a full progress scale.
 
