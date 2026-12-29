@@ -1592,6 +1592,17 @@ def verify_remote_limits(client, lines):
     find(client, lines, {"text": "12.35", "nth": 0})
     find(client, lines, {"text": "Reset time unknown", "nth": 0})
     find(client, lines, {**reset, "label": "Synthetic window: Reset in 2m"})
+    track, quota, period = same_frame_rects(client, lines, [
+        {"key": f"{part}-synthetic-period"} for part in ("quota-track", "quota-fill", "period-fill")
+    ])
+    assert track[:2] == quota[:2] == period[:2] and track[3] == quota[3] == period[3] == 14, (track, quota, period)
+    left, right = same_frame_rects(client, lines, [
+        {"key": f"{part}-label-synthetic-period"} for part in ("quota", "period")
+    ])
+    assert left[1] == right[1] > track[1] + track[3] and left[0] + left[2] < right[0], (track, left, right)
+    assert left[0] == track[0] and abs(right[0] + right[2] - track[0] - track[2]) < 1, (track, left, right)
+    assert abs(quota[2] - track[2] * 0.37) < 1 and 0 < period[2] <= track[2] * 0.011, (track, quota, period)
+    print("Packaged Rune verified overlapping Limits layers.", track, quota, period, flush=True)
     if has_overlay_viewport():
         click(client, lines, {"key": "navigator-float"})
         find(client, lines, {"key": "navigator-float-dock"})

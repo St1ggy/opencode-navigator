@@ -1,10 +1,10 @@
-export function GuiQuotaMetric(props: { kind: 'quota' | 'time'; name: string; value: string }) {
+export function GuiQuotaMetric(props: { kind: 'quota' | 'time'; name: string; value: string; color: string }) {
   return (
     <div
       data-navigator-quota-label={props.kind}
       style={{
         display: 'flex',
-        'justify-content': 'space-between',
+        gap: '5px',
         'align-items': 'center',
         'min-width': '0',
         'font-size': '12px',
@@ -14,7 +14,7 @@ export function GuiQuotaMetric(props: { kind: 'quota' | 'time'; name: string; va
         role="img"
         aria-label={props.name}
         title={props.name}
-        style={{ display: 'inline-flex', 'flex-shrink': '0' }}
+        style={{ display: 'inline-flex', 'flex-shrink': '0', color: props.color }}
       >
         {/* The public Desktop 2.2.6 catalog has neither a gauge nor a clock. */}
         <svg
@@ -35,7 +35,8 @@ export function GuiQuotaMetric(props: { kind: 'quota' | 'time'; name: string; va
           />
         </svg>
       </span>
-      <span style={{ 'flex-shrink': '0', 'font-variant-numeric': 'tabular-nums' }}>{props.value}</span>
+      <span style={{ color: 'var(--v2-text-text-muted)' }}>{props.kind === 'quota' ? 'Quota' : 'Time'}</span>
+      <span style={{ 'overflow-wrap': 'anywhere', 'font-variant-numeric': 'tabular-nums' }}>{props.value}</span>
     </div>
   )
 }

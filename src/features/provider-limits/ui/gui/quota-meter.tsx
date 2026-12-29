@@ -1,4 +1,11 @@
-export function GuiQuotaMeter(props: { value: string; ratio?: number; color: string; name: string }) {
+export function GuiQuotaMeter(props: {
+  value: string
+  ratio?: number
+  color: string
+  name: string
+  opacity: number
+  foreground?: boolean
+}) {
   return (
     <div
       role="meter"
@@ -7,7 +14,7 @@ export function GuiQuotaMeter(props: { value: string; ratio?: number; color: str
       aria-valuemax={100}
       aria-valuenow={props.ratio === undefined ? undefined : Math.round(props.ratio * 100)}
       aria-valuetext={props.value}
-      style={{ height: '5px', background: 'color-mix(in srgb, currentColor 10%, transparent)' }}
+      style={{ 'grid-area': '1 / 1', opacity: props.opacity, 'z-index': props.foreground ? 1 : 0 }}
     >
       <div style={{ height: '100%', width: `${(props.ratio ?? 0) * 100}%`, background: props.color }} />
     </div>
