@@ -317,13 +317,19 @@ of Quick Actions. It is built outside the main npm package and attached to the
   The public layout contract also lacks measured child rectangles for the
   geometry-matched startup placeholders used in Electron.
 - The Rune plugin updater is restricted to bundled callers and package
-  targets. It cannot verify and replace Navigator's separate GUI archive.
-  About runs `gh release view` only on request, checking stable tag, canonical
-  release URL and one uploaded, nonempty Rune asset matching the version.
-  It repeats the check before offering to open the release page. This is a
-  metadata check only; it does not download, verify or install archive bytes.
-  Keep the original installation method until an archive update path can
-  verify the release, preserve trust and recover the previous version.
+  targets. The local Node helper and the installer CLI share a narrow
+  `src/app/navigator-install` implementation. It compares npm latest and
+  gitHead with the stable GitHub release and tag, checks asset identity,
+  size, SHA-256 and the exact supported Rune manifest, and stages only
+  regular allowlisted files. Confirmation binds the release and local
+  configuration revision. No paths, URLs or executable arguments come
+  from server RPC. Unattended updates require local opt-in, rechecked
+  under the installation lock. The helper never grants host trust.
+  Settings replacements are atomic per file, with private backups and
+  conditional rollback on caught errors. A process kill or machine crash
+  may require manual recovery. Unrecognized installations retain the
+  `gh release view` manual fallback. Prefer the public updater when it
+  supports standalone archives and equivalent integrity and recovery.
 
 | Capability | Published Electron Desktop contract | Navigator integration constraint |
 | --- | --- | --- |

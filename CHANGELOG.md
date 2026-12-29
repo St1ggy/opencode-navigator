@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.2] - 2026-12-29
+
+- Install Navigator for the local OpenCode V2 terminal, server and Rune Desktop with one command. The installer checks the Rune download, backs up configuration files and keeps the previous archive.
+- Rune checks for updates on startup and daily for recognized installations. In About, confirm an update and follow download progress, or opt in to automatic installation. Restart OpenCode after installation and review any trust prompt.
+
 ## [1.4.1] - 2026-12-28
 
 - Align Rune bookmarks with Quick Action labels and MCP server names. Reduce excess spacing while keeping connection status below the server name.
