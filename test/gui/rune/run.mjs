@@ -472,6 +472,62 @@ try {
     const beforeRestart = workspace.mutations().length
     const addressBeforeRestart = addressed.mutations().length
 
+    const managed = join(profile, 'managed')
+    const local = join(managed, 'config', 'opencode')
+    const installed = env.NAVIGATOR_TEST_INSTALLED
+    const old = join(managed, 'data', 'opencode-navigator', 'rune', installed)
+    const prepared = join(managed, 'package')
+
+    await mkdir(local, { recursive: true })
+    await cp(nativeDirectory, old, { recursive: true })
+    await cp(nativeDirectory, prepared, { recursive: true })
+    for (const name of ['package.json', 'plugin.toml']) {
+      const path = join(prepared, name)
+      const text = await readFile(path, 'utf8')
+
+      await writeFile(
+        path,
+        text.replace(installed, () => env.NAVIGATOR_TEST_NEXT),
+      )
+    }
+    execFileSync('/usr/bin/tar', [
+      '--format=ustar',
+      '--no-recursion',
+      '-czf',
+      join(profile, 'update.tgz'),
+      '-C',
+      managed,
+      'package/init.js',
+      'package/LICENSE',
+      'package/icons/navigator-bookmark.svg',
+      'package/package.json',
+      'package/plugin.toml',
+    ])
+    const installedPin = `opencode-navigator@${installed}`
+
+    await writeFile(join(local, 'cli.json'), JSON.stringify({ plugins: [{ package: installedPin }] }))
+    await writeFile(join(local, 'opencode.json'), JSON.stringify({ plugin: [installedPin, old] }))
+    const unattended = join(profile, 'unattended')
+
+    await cp(managed, unattended, { recursive: true })
+    await writeFile(
+      join(unattended, 'config/opencode/opencode.json'),
+      JSON.stringify({ plugin: [installedPin, join(unattended, 'data/opencode-navigator/rune', installed)] }),
+    )
+    await writeFile(join(unattended, 'data/opencode-navigator/automatic-updates'), 'enabled\n')
+    await writeFile(
+      join(profile, 'bin', 'node'),
+      `#!/bin/sh
+if [ "$2" = "--navigator-update" ]; then
+  root="$HOME/managed"
+  if [ -f "$HOME/test-auto" ]; then root="$HOME/unattended"; fi
+  export XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data"
+  exec "${process.execPath}" --import /opt/navigator-rune-smoke/update-network.mjs "$@"
+fi
+exec "${process.execPath}" "$@"
+`,
+      { mode: 0o755 },
+    )
     await verifyDesktop('restart')
     const restarted = JSON.parse(await readFile(file, 'utf8'))
 
@@ -498,6 +554,7 @@ try {
       ['session.new', 'session.first', 'session.list', 'synthetic-rune-skill'],
     )
     assert.equal(restarted.worktrees[project].behavior.toolbarOverflow, 'menu')
+    await writeFile(join(profile, 'test-auto'), '')
     await appendFile(join(nativeDirectory, 'init.js'), '\n// Changed fixture.\n')
     await verifyDesktop('changed')
   }
@@ -508,6 +565,20 @@ try {
     await cp(nativeDirectory, directory, { recursive: true })
     await writeConfig(endpoint, false)
     await verifyDesktop('hot', directory)
+
+    if (process.env.NAVIGATOR_RUNE_RESTART_FIXTURE === '1') {
+      const autoConfig = join(profile, 'unattended/config/opencode')
+      const next = `opencode-navigator@${env.NAVIGATOR_TEST_NEXT}`
+      const cli = JSON.parse(await readFile(join(autoConfig, 'cli.json'), 'utf8'))
+      const server = JSON.parse(await readFile(join(autoConfig, 'opencode.json'), 'utf8'))
+
+      assert.equal(cli.plugins[0].package, next)
+      assert.deepEqual(server.plugin, [
+        next,
+        join(profile, 'unattended/data/opencode-navigator/rune', env.NAVIGATOR_TEST_NEXT),
+      ])
+      process.stdout.write('Packaged Rune verified unattended installation after explicit opt-in.\n')
+    }
   }
 } finally {
   wm?.kill()

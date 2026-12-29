@@ -9,7 +9,6 @@ import {
   renderSessionPanel,
 } from '../../pages/navigator/rune'
 
-import { createRuneArchiveUpdate } from './archive-update'
 import { createRuneBehaviorSettings } from './behavior-settings'
 import { createRuneBugReport } from './bug-report'
 import { createRuneCatalogGroups } from './catalog-groups'
@@ -21,6 +20,7 @@ import { createRuneCodex } from './codex'
 import { createRuneConfigReview } from './config-review'
 import { createRuneLimits } from './limits'
 import { actionListSettings, sectionListSettings } from './list-settings'
+import { createManagedUpdate } from './managed-update'
 import { createRuneMcp } from './mcp'
 import { createRuneMcpGroups } from './mcp-groups'
 import { createRuneMcpPreferenceWriter, createRuneMcpRestore } from './mcp-preferences'
@@ -273,7 +273,7 @@ module.exports = plugin.defineWindow((context) => {
     createRuneChangelog(Dialog),
     context.services.App.Version,
     createRuneBugReport(context, ui, version),
-    createRuneArchiveUpdate(context, version),
+    createManagedUpdate(context, version, preferences.update),
   )
 
   context.AddSettingsPage({

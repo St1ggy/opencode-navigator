@@ -2142,6 +2142,31 @@ def verify_restart(client, lines):
     verify_search_scroll(client, lines)
     session_window = find(client, lines, {"key": "navigator-settings"})["window"]
     click(client, lines, {"key": "navigator-settings"})
+    click(client, lines, {"key": "tab-settings-about"})
+    managed = Path(os.environ["HOME"]) / "managed"
+    local = managed / "config/opencode"
+    data = managed / "data/opencode-navigator"
+    upcoming = os.environ["NAVIGATOR_TEST_NEXT"]
+    offer = {"key": "navigator-update", "label": f"Update to {upcoming}"}
+    auto = {"key": "navigator-auto-update"}
+    find(client, lines, offer)
+    assert not (data / "automatic-updates").exists()
+    click(client, lines, auto)
+    click(client, lines, {"role": "button", "label": "Enable automatic updates", "nth": 0})
+    click(client, lines, auto, wait_enabled=True)
+    find(client, lines, offer)
+    click(client, lines, offer, wait_enabled=True)
+    click(client, lines, {"role": "button", "label": "Cancel", "nth": 0})
+    assert not (data / "rune" / upcoming).exists()
+    assert (data / "automatic-updates").read_text() == "disabled\n"
+    click(client, lines, offer, wait_enabled=True)
+    click(client, lines, {"role": "button", "label": "Install update", "nth": 0})
+    find(client, lines, {"text": f"Installed {upcoming}. Restart", "nth": 0})
+    pin = f"opencode-navigator@{upcoming}"
+    assert json.loads((local / "cli.json").read_text())["plugins"][0]["package"] == pin
+    assert json.loads((local / "opencode.json").read_text())["plugin"] == [pin, str(data / "rune" / upcoming)]
+    assert (data / "rune" / upcoming / "init.js").is_file()
+    print("Packaged Rune verified automatic checks, opt-in, cancellation and confirmed three-component update.", flush=True)
     click(client, lines, {"label": "Extensions", "nth": 0})
     click(client, lines, {"key": "settings-extensions-tab-plugins"})
     reload = {"key": "plugin-reload-opencode-navigator-rune"}

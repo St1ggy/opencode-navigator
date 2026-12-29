@@ -2,6 +2,8 @@ import { windowRows } from './window-rows'
 
 export type RuneArchiveActions = () => {
   busy: boolean
+  disabled?: boolean
+  automatic?: { enabled: boolean; toggle(value: boolean): void }
   label: string
   description: string
   check(): void
@@ -66,14 +68,16 @@ export function settingsRows(
       ...(update
         ? [
             ui.settingsRow(
-              { id: 'updates', title: 'Rune archive', description: update.description },
+              { id: 'updates', title: 'Navigator updates', description: update.description },
               ui.row({ gap: 4, wrap: true }, [
-                ui.button({
-                  key: 'navigator-update',
-                  text: update.label,
-                  disabled: update.busy,
-                  onPress: update.check,
-                }),
+                update.busy
+                  ? ui.loader({ label: 'Updating Navigator', size: 16 })
+                  : ui.button({
+                      key: 'navigator-update',
+                      text: update.label,
+                      disabled: update.disabled,
+                      onPress: update.check,
+                    }),
                 ui.iconButton({
                   key: 'navigator-releases',
                   icon: 'arrow-up-right',
@@ -83,6 +87,26 @@ export function settingsRows(
                 }),
               ]),
             ),
+            ...(update.automatic
+              ? [
+                  ui.settingsRow(
+                    {
+                      id: 'automatic-updates',
+                      title: 'Install updates automatically',
+                      description: 'Local V2 TUI, server and Rune. Checks on startup and daily.',
+                    },
+                    ui.switch({
+                      key: 'navigator-auto-update',
+                      label: 'Install updates automatically',
+                      checked: update.automatic.enabled,
+                      disabled: update.busy,
+                      onChange: ({ checked }) => {
+                        if (typeof checked === 'boolean') update.automatic?.toggle(checked)
+                      },
+                    }),
+                  ),
+                ]
+              : []),
           ]
         : []),
       ...(session

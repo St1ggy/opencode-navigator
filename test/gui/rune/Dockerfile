@@ -22,6 +22,7 @@ RUN case "$DESKTOP_ARCH" in arm64) cli_arch=arm64 ;; amd64) cli_arch=x64 ;; *) e
     ln -s "/opt/navigator-rune-cli/node_modules/@opencode/cli-linux-${cli_arch}/bin/opencode" /usr/local/bin/navigator-rune-server
 
 COPY test/gui/rune/run.mjs ./run.mjs
+COPY test/gui/rune/update-network.mjs ./update-network.mjs
 COPY test/gui/rune/address-tls.mjs ./address-tls.mjs
 COPY test/gui/rune/workspace-server.mjs ./workspace-server.mjs
 COPY test/gui/rune/accessibility.py ./accessibility.py
