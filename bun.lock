@@ -26,6 +26,7 @@
         "oxlint": "1.90.0",
         "oxlint-tsgolint": "7.0.2005",
         "solid-js": "1.9.21",
+        "tar": "7.5.24",
         "typescript": "6.0.3",
         "vite": "8.4.5",
         "vite-plugin-solid": "2.11.17",
