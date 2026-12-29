@@ -343,6 +343,16 @@ for (const entrypoint of ['src/server.ts', 'src/rpc.ts', 'src/project-profile.ts
   }
 }
 
+const installer = await Bun.build({
+  entrypoints: ['src/app/navigator-install/cli.ts'],
+  target: 'node',
+  format: 'cjs',
+  outdir: 'dist',
+  naming: 'install-navigator.cjs',
+})
+
+if (!installer.success) throw new AggregateError(installer.logs, 'Could not bundle Navigator installer')
+
 const runtimePackages = ['@opencode/plugin', '@opentui/core', '@opentui/keymap', '@opentui/solid', 'solid-js']
 // Only isolated legacy snapshots use this manifest; normal plugin loading uses the host runtime.
 const runtimeDependencies = Object.fromEntries(

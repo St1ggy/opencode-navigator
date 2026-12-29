@@ -307,6 +307,8 @@
 
 ## Package identity and releases
 
+- On December 29 the user authorized publishing 1.4.2 with the unified installer and Rune updater through the source PR, seven required checks and autonomous Release workflow. Verify GitHub, npm and the separate Rune asset. Preserve installed clients and the original index.
+- Implement a single-command local Navigator installer and Rune About updates for matching V2 CLI/server npm pins and the versioned Rune archive. Check automatically, offer confirmed updates with progress, verify downloads, preserve backups and roll back failed writes. Unattended installation requires explicit opt-in, off by default. Keep host trust prompts intact. Test with isolated profiles only; implementation does not authorize publication or changing installed clients.
 - On December 28 the user authorized releasing 1.4.1 with Rune bookmark alignment, compact rows and Todo status tints through the existing source PR, seven checks, screenshot workflow, final CI and verified GitHub/npm publication with the Rune archive. Preserve installed versions and the original index.
 - On 2026-11-20, the user authorized the OpenCode compatibility work as the next minor release, `1.1.0` from published `1.0.0`. Preserve all seven required checks and use the existing autonomous Release workflow. Exclude the unfinished local updater and leave installed clients unchanged.
 

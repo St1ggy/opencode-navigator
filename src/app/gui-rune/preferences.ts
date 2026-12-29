@@ -3,6 +3,7 @@ import { currentRemoteScope } from './route'
 
 import type { ProviderQuotaSnapshot } from '../../entities/provider-limit/quota'
 import type { resetCreditOutcomeMessage } from '../../features/provider-limits/rune'
+import type { UpdateRequest, UpdateResult } from '../navigator-install/contract'
 import type {
   RuneCodexRequest,
   RunePreferencesRequest,
@@ -105,6 +106,40 @@ export function createRunePreferences(context: WindowContext) {
   }
 
   return {
+    async update(input: UpdateRequest, progress?: (message: string) => void): Promise<UpdateResult> {
+      const path = await prepare()
+
+      runtime ??= findNode()
+      const program = await runtime
+      const child = Process.Spawn({
+        program,
+        args: [path, '--navigator-update'],
+        stdin: JSON.stringify(input),
+        cwd: App.PluginDataDir(),
+        env: cleanNodeEnvironment,
+        timeout: 100,
+      })
+      let output: UpdateResult | undefined
+
+      child.Output.Connect((stream, chunk) => {
+        if (stream !== 'stdout') return
+
+        for (const line of chunk.trim().split('\n')) {
+          if (!line) continue
+
+          const value = JSON.parse(line)
+
+          if (typeof value.message === 'string') progress?.(value.message)
+
+          if (value.result) output = value.result
+        }
+      })
+      const exit = await child.WaitAsync()
+
+      if (exit.code !== 0 || !output) throw new Error('Navigator updater failed')
+
+      return output
+    },
     async startup(): Promise<{ first: boolean; previous?: string }> {
       return JSON.parse(await request({ operation: 'startup' }))
     },

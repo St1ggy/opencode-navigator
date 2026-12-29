@@ -2,11 +2,13 @@ import { version } from '../../../package.json'
 import { parsePortableSettings, preferencePresetCatalog } from '../../entities/preferences/presets'
 import { parseLimitsRefreshMinutes, parseSectionItemLimits, parseSectionLayout } from '../../shared/config'
 import { createMainPreferencesHandlers, desktopPreferencesStore } from '../gui/adapters/main-preferences'
+import { installNavigator } from '../navigator-install/service'
 
 import { runeCodexRequest } from './codex'
 import { connectionStateUpdate } from './connection-states'
 
 import type { PreferencesDocument, PreferencesUpdate } from '../../entities/preferences/model'
+import type { UpdateRequest } from '../navigator-install/contract'
 import type { RunePreferencesRequest, RunePresetChange, RunePresetScope, RunePresetSnapshot } from './contract'
 
 const requestLimit = 1_000_000
@@ -266,6 +268,17 @@ async function main() {
     if (input.length > requestLimit) throw new Error('Preferences request too large')
 
     if (guardedReset && input.endsWith('\n')) break
+  }
+
+  if (process.argv[2] === '--navigator-update' && !guardedReset) {
+    const update = JSON.parse(input) as UpdateRequest
+    const result = await installNavigator(version, update, (message) =>
+      process.stdout.write(`${JSON.stringify({ message })}\n`),
+    )
+
+    process.stdout.write(`${JSON.stringify({ result })}\n`)
+
+    return
   }
 
   const request = JSON.parse(input) as RunePreferencesRequest

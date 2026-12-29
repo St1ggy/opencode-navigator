@@ -295,6 +295,30 @@ the OpenCode 1.x launch must not load Navigator's 2.x server plugin.
 
 #### Rune Desktop
 
+For a local OpenCode V2 installation with Rune Desktop, use Node.js 22 or
+later and npm. From a trusted directory, run:
+
+```sh
+npm exec --yes --ignore-scripts --omit=optional --legacy-peer-deps --package=opencode-navigator@latest -- opencode-navigator-install --install
+```
+
+The command configures matching npm pins for the terminal and local server,
+downloads the Rune archive, checks its SHA-256 and installs it under
+`$XDG_DATA_HOME/opencode-navigator/rune/<version>` (default
+`~/.local/share/opencode-navigator/rune/<version>`). OpenCode resolves the
+npm pins. Restart OpenCode and review the host's trust prompt. The terminal
+font is a separate installation. Use the manual instructions below for
+custom paths, remote servers or a server configuration shared with V1.
+
+The installer supports a fresh global profile or matching exact pins in
+`cli.json` and one `opencode.json` or `opencode.jsonc` with the versioned
+Rune path above. It preserves comments, plugin options and file symlinks.
+It refuses mixed versions, ambiguous entries and configuration overrides.
+It saves previous files under `opencode-navigator/backups/` in the same data
+root. Keep these backups private. If writing fails it restores unchanged
+installer writes. After a forced interruption inspect the backups and
+configured paths before retrying; retain the old Rune directory.
+
 OpenCode Desktop 2.6 and later use Rune. On those hosts, install the experimental
 Rune sidebar from the matching [GitHub Release](https://github.com/St1ggy/opencode-navigator/releases).
 Download `opencode-navigator-rune-<version>.tgz` and extract it into a new
@@ -303,13 +327,13 @@ should contain `plugin.toml`, `init.js`, and `package.json`.
 
 In the global `opencode.json` used by the local Desktop server, keep the regular
 Navigator package for the server and RPC, and add the absolute path to the
-extracted Rune directory. For example, for release 1.4.1:
+extracted Rune directory. For example, for release 1.4.2:
 
 ```jsonc
 {
   "plugins": [
-    { "package": "opencode-navigator@1.4.1" },
-    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.1" }
+    { "package": "opencode-navigator@1.4.2" },
+    { "package": "/absolute/path/to/opencode-navigator-rune-1.4.2" }
   ]
 }
 ```
@@ -365,10 +389,14 @@ opening the form in your browser. For multiline or long reports, Rune
 copies the text to your clipboard. Paste it into the GitHub form before
 submitting. **Copy link** puts the GitHub form URL
 on the clipboard. It includes your draft when it fits; treat the link as private.
-**About → Rune archive** checks the latest GitHub Release through your local
-GitHub CLI on request. Review a newer version to open the release page.
-Installation still follows the manual steps above. Without GitHub CLI,
-use **Browse GitHub releases**.
+**About → Navigator updates** checks npm and GitHub at startup and daily
+while Rune is running for recognized installations. Select **Update to**
+and confirm to install all three components. Download progress and restart
+instructions appear in the same row. **Install updates automatically** is
+off by default. Enabling it authorizes future background installations on
+this computer. OpenCode still controls plugin trust. Other installations
+retain the manual GitHub CLI check and **Browse GitHub releases**.
+
 With matching Navigator server and Rune builds,
 local ChatGPT connections can use the same Codex CLI account binding as
 Electron and TUI. Install Node and sign in to Codex CLI on the Desktop machine.
