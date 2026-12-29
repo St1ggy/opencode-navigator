@@ -386,13 +386,19 @@ def scroll_marker(client, lines, viewport, marker, distance=137, horizontal=Fals
     settled_marker(client, lines, viewport)
     initial = settled_marker(client, lines, marker)
     axis = 0 if horizontal else 1
-    send_input(client, lines, viewport, {"type": "wheel", "key": viewport["key"],
-                                         "dx": -distance if horizontal else 0, "dy": 0 if horizontal else -distance})
+    wheel = {"type": "wheel", "key": viewport["key"],
+             "dx": -distance if horizontal else 0, "dy": 0 if horizontal else -distance}
+    send_input(client, lines, viewport, wheel)
+    retry = time.monotonic() + 1 if viewport["key"].startswith("search-results-") else None
     deadline = time.monotonic() + 5
     while True:
         rect = find(client, lines, marker)["match"]["rect"]
         if rect[axis] < initial[axis] - 25:
             return settled_marker(client, lines, marker)
+        if retry and time.monotonic() >= retry and rect == initial:
+            # A newly selected search tab can miss the first wheel event.
+            retry = None
+            send_input(client, lines, viewport, wheel)
         assert time.monotonic() < deadline, (find(client, lines, viewport)["match"]["rect"], initial, rect)
         time.sleep(0.1)
 
@@ -2577,6 +2583,17 @@ def verify_hot_plugin(client, lines, entry):
     click(client, lines, {"key": "navigator-settings"})
     prior = {"text": original, "nth": 0}
     settings_window = find(client, lines, prior)["window"]
+    if os.environ.get("NAVIGATOR_RUNE_RESTART_FIXTURE") == "1":
+        # Reload disposes the running plugin and its helper processes.
+        # Keep the original window alive through the unattended transaction.
+        root = Path(os.environ["HOME"]) / "unattended"
+        server = root / "config/opencode/opencode.json"
+        lock = root / "data/opencode-navigator/install.lock"
+        expected = "opencode-navigator@" + os.environ["NAVIGATOR_TEST_NEXT"]
+        deadline = time.monotonic() + 20
+        while json.loads(server.read_text())["plugin"][0] != expected or lock.exists():
+            assert time.monotonic() < deadline, "Unattended update did not finish before hot reload"
+            time.sleep(0.1)
     source = entry.read_text()
     assert source.count(original) == 1
     entry.write_text(source.replace(original, edited))
